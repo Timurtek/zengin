@@ -41,7 +41,7 @@ describe("choosing", () => {
   it("leads with money over time, says why, and every suggestion passes the validator", () => {
     const all = recommend(table);
     expect(all[0]).toMatchObject({ view: { chart: "line", measure: "revenue", by: "date" } });
-    expect(new Set(all.map((s) => s.view.chart))).toEqual(new Set(["line", "area", "bar", "donut", "scatter", "table", "stat"]));
+    expect(new Set(all.map((s) => s.view.chart))).toEqual(new Set(["line", "area", "bar", "donut", "scatter", "table", "stat", "histogram"]));
     for (const s of all) {
       expect(s.reasons.length).toBeGreaterThan(0);
       expect(validate({ views: [s.view] }, table).ok).toBe(true);
@@ -71,6 +71,9 @@ describe("refusing", () => {
     ["compare-grain", { range: "last-10-days", compare: "previous-period", views: [{ chart: "line", measure: "revenue", by: "date", grain: "month" }] }],
     ["compare-needs-range", { compare: "previous-period" }],
     ["by-number", { views: [{ chart: "bar", measure: "revenue", by: "rate" }] }],
+    ["two-scales", { fields: {}, views: [{ chart: "combo", measure: "revenue", against: "rate", by: "date" }] }],
+    ["needs-two-measures", { views: [{ chart: "combo", measure: "revenue", by: "date" }] }],
+    ["histogram-groups", { views: [{ chart: "histogram", measure: "revenue", by: "region" }] }],
     ["needs-by", { views: [{ chart: "bar", measure: "revenue" }] }],
   ])("%s", (code, spec) => expect(codes(spec)).toContain(code));
 
@@ -87,6 +90,28 @@ describe("refusing", () => {
     const c = build({ views: [{ measure: "revenue", by: "date", split: "region" }] }, table).charts[0]!;
     expect(c.series.map((s) => s.name)[4]).toBe("Other (4)");
     expect(add(c.series.flatMap((s) => s.values.map((v) => v ?? 0)))).toBeCloseTo(c.total!, 6);
+  });
+});
+
+describe("combo and histogram", () => {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  const rows = Array.from({ length: 60 }, (_, i) => ({ region: `R${i % 4}`, spend: (i * 37) % 90 + 0.5, revenue: (i * 53) % 200 }));
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE t (region, spend REAL, revenue REAL)");
+  for (const r of rows) db.prepare("INSERT INTO t VALUES (?,?,?)").run(r.region, r.spend, r.revenue);
+  const table = readTable("region,spend,revenue\n" + rows.map((r) => `${r.region},$${r.spend},$${r.revenue}`).join("\n"));
+  it("puts the second measure on the first one's order", () => {
+    const want = db.prepare("SELECT region k, SUM(revenue) a, SUM(spend) b FROM t GROUP BY 1 ORDER BY 2 DESC").all() as { k: string; a: number; b: number }[];
+    const c = build({ views: [{ chart: "combo", measure: "revenue", against: "spend", by: "region" }] }, table).charts[0]!;
+    expect([c.labels, c.series[0]!.values, c.series[1]!.values]).toEqual([want.map((w) => w.k), want.map((w) => w.a), want.map((w) => w.b)]);
+    expect(c.series[1]!.line).toBe(true);
+  });
+  it("counts every row once, in round ranges", () => {
+    const c = build({ views: [{ chart: "histogram", measure: "revenue" }] }, table).charts[0]!;
+    const want = db.prepare("SELECT CAST(revenue/50 AS INT) k, COUNT(*) v FROM t GROUP BY 1 ORDER BY 1").all() as { v: number }[];
+    expect(c.labels[0]).toBe("$0 to $50");
+    expect(c.series[0]!.values).toEqual(want.map((w) => w.v));
+    expect(c.total).toBe(60);
   });
 });
 

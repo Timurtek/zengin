@@ -47,3 +47,13 @@ export const MissingValues: Story = {
 };
 
 export const Bare: Story = { args: { showAxis: false, showGrid: false, height: 120 } };
+
+/** A target or an average goes over the bars as a line, on the same axis. */
+export const WithLine: Story = {
+  args: { labels: ["Jan", "Feb", "Mar", "Apr", "May"], series: [{ name: "Revenue", values: [41, 48, 44, 52, 61] }, { name: "Target", values: [45, 46, 48, 50, 52], line: true }], "aria-label": "Revenue against target, in thousands" },
+};
+
+/** Neighboring ranges of one number touch. */
+export const Histogram: Story = {
+  args: { joined: true, labels: ["$0 to $20", "$20 to $40", "$40 to $60", "$60 to $80", "$80 to $100", "$100 to $120"], series: [{ name: "Orders", values: [14, 52, 88, 61, 23, 6] }], "aria-label": "Orders by size" },
+};

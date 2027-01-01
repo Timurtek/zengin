@@ -14,6 +14,8 @@ export interface Series {
   tone?: ChartTone | ChartSeriesTone;
   /** The series the others are measured against, such as the previous period: drawn dashed, quiet and unfilled. */
   compare?: boolean;
+  /** In a bar chart: drawn as a line over the bars, on the same axis, for a target or a running average. */
+  line?: boolean;
 }
 
 /**
@@ -395,4 +397,17 @@ export function describeSeries(series: Series[], format: (n: number) => string):
       return `${s.name}: ${known.length} points from ${format(Math.min(...known))} to ${format(Math.max(...known))}, latest ${format(last)}${missing ? `, ${missing} missing` : ""}`;
     })
     .join(". ");
+}
+
+/** Each series' top edge in a stack. A series missing where others have values adds nothing; where all are missing, the stack has a gap. */
+export function pile(series: Series[], count: number): Series[] {
+  const sum = Array.from({ length: count }, () => 0);
+  const parts = series.filter((s) => !s.compare);
+  const known = sum.map((_, i) => parts.some((s) => isValue(s.values[i])));
+  return series.map((s) => (s.compare ? s : { ...s, values: sum.map((_, i) => (known[i] ? (sum[i]! += isValue(s.values[i]) ? s.values[i]! : 0) : null)) }));
+}
+
+/** The space between two lines over the same points. */
+export function bandPath(top: [number, number][], bottom: [number, number][], smooth: boolean): string {
+  return `${linePath(top, smooth)} ${linePath([...bottom].reverse(), smooth).replace("M", "L")} Z`;
 }

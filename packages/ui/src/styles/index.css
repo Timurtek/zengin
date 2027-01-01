@@ -31,6 +31,9 @@
 @import "../components/text-area/text-area.css";
 @import "../components/line-chart/line-chart.css";
 @import "../components/bar-chart/bar-chart.css";
+@import "../components/bar-list/bar-list.css";
+@import "../components/donut-chart/donut-chart.css";
+@import "../components/scatter-chart/scatter-chart.css";
 @import "../components/sparkline/sparkline.css";
 @import "../components/code-block/code-block.css";
 @import "../components/markdown/markdown.css";

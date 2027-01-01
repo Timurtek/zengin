@@ -21,7 +21,7 @@ export interface ShowOptions {
 
 const MARK = '<meta name="generator" content="zengin show">';
 /** Drawn so far. The rules already cover the others, so a spec that names one is judged, then told it has to wait. */
-const DRAWN = ["stat", "line", "area", "bar", "table"];
+const DRAWN = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "table"];
 
 // A file may hold anything, and some of it would move the cursor or recolor the terminal.
 const plain = (s: string): string => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, " ");
@@ -81,7 +81,7 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   const views = Array.isArray(spec.views) ? spec.views.length : 1;
   const result = build({ ...spec, ...(views > 1 ? { views: spec.views!.slice(0, 1) } : {}) }, table);
   const chart = result.charts[0] ?? null;
-  const missing = chart && !DRAWN.includes(chart.chart) ? `a ${chart.chart}` : chart?.chart === "area" && chart.stacked ? "a stacked area" : result.views[0]?.log ? "a log scale" : null;
+  const missing = chart && !DRAWN.includes(chart.chart) ? `a ${chart.chart}` : result.views[0]?.log ? "a log scale" : null;
   const problems: Problem[] = missing ? [...result.problems, { code: "not-drawn-yet", level: "error", message: `The numbers are right, but Zengin cannot draw ${missing} yet.`, fix: `Drawn today: ${DRAWN.join(", ")}.` }] : result.problems;
   const ok = result.ok && !missing;
   const notices = [...table.notices, ...(chart?.notices ?? [])];

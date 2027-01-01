@@ -31,6 +31,20 @@ describe("zengin show", () => {
     expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)=/);
   });
 
+  it.each([["donut", "z-donut__part", "--by", "region"], ["scatter", "z-scatter__dot", "--measure", "revenue", "--against", "price"], ["histogram", "z-chart__bar", "--measure", "price"]])("draws a %s", (chart, mark, ...flags) => {
+    put("sales.csv", SALES);
+    const r = show("sales.csv", "--chart", chart, ...flags, "--out", "c.html");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(read("c.html")).toContain(`class="${mark}`);
+  });
+
+  it("draws a line over bars only when both are in the same unit", () => {
+    put("plan.csv", "month,revenue,target,visits\n2026-01,$10.00,$12.00,500\n2026-02,$20.00,$15.00,700\n2026-03,$30.00,$18.00,900");
+    expect(show("plan.csv", "--chart", "combo", "--measure", "revenue", "--against", "target", "--by", "month", "--out", "c.html").code).toBe(0);
+    expect(read("c.html")).toContain("z-chart__over");
+    expect(show("plan.csv", "--chart", "combo", "--measure", "revenue", "--against", "visits", "--by", "month").out).toContain("Refused (two-scales)");
+  });
+
   it("refuses a misleading chart with exit 1, the reason and the fix, and writes nothing", () => {
     put("sales.csv", SALES);
     const r = show("sales.csv", "--measure", "price", "--agg", "sum", "--by", "region");
@@ -42,7 +56,8 @@ describe("zengin show", () => {
 
   it("says so when the numbers are fine but the chart cannot be drawn yet", () => {
     put("sales.csv", SALES);
-    expect(show("sales.csv", "--chart", "donut", "--by", "region")).toMatchObject({ code: 1, out: expect.stringContaining("not-drawn-yet") });
+    put("log.json", JSON.stringify({ views: [{ chart: "line", measure: "revenue", by: "date", scale: "log" }] }));
+    expect(show("sales.csv", "--spec", "log.json")).toMatchObject({ code: 1, out: expect.stringContaining("not-drawn-yet") });
   });
 
   it("gives an agent everything as JSON and leaves the disk alone", () => {

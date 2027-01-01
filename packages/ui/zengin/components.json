@@ -1582,6 +1582,10 @@
       },
       "aria-label": {
         "type": "string"
+      },
+      "stacked": {
+        "type": "boolean",
+        "default": false
       }
     },
     "className": {
@@ -1657,6 +1661,10 @@
       },
       "aria-label": {
         "type": "string"
+      },
+      "joined": {
+        "type": "boolean",
+        "default": false
       }
     },
     "className": {
@@ -2760,6 +2768,180 @@
       "default",
       "disabled",
       "invalid"
+    ]
+  },
+  {
+    "name": "BarList",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "BarList"
+    },
+    "extends": "div",
+    "props": {
+      "items": {
+        "type": "node"
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "beforeLabel": {
+        "type": "node",
+        "default": "The period before"
+      },
+      "higherIsBetter": {
+        "type": "boolean",
+        "default": true
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "string"
+      },
+      "aria-label": {
+        "type": "string"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "@tremor/react#BarList"
+    ]
+  },
+  {
+    "name": "DonutChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "DonutChart"
+    },
+    "extends": "div",
+    "props": {
+      "parts": {
+        "type": "node"
+      },
+      "label": {
+        "type": "node"
+      },
+      "size": {
+        "type": "number",
+        "default": 200
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "aria-label": {
+        "type": "string"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "recharts#PieChart",
+      "@tremor/react#DonutChart"
+    ]
+  },
+  {
+    "name": "ScatterChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "ScatterChart"
+    },
+    "extends": "div",
+    "props": {
+      "points": {
+        "type": "node"
+      },
+      "xLabel": {
+        "type": "string"
+      },
+      "yLabel": {
+        "type": "string"
+      },
+      "height": {
+        "type": "number",
+        "default": 300
+      },
+      "xFormat": {
+        "type": "unknown"
+      },
+      "yFormat": {
+        "type": "unknown"
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "aria-label": {
+        "type": "string"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "recharts#ScatterChart",
+      "@tremor/react#ScatterChart"
     ]
   }
 ]

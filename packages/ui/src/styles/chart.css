@@ -82,6 +82,9 @@
 .z-chart__line[data-kind="bridge"] { stroke-width: 1.5; stroke-dasharray: 1 5; opacity: 0.6; }
 .z-chart .z-chart__readout-row[data-tone="primary"] .z-chart__swatch, .z-chart__legend [data-tone="primary"] .z-chart__swatch { box-shadow: inset 0 0 0 1.5px var(--color-chart-line, transparent); }
 .z-chart circle[data-tone][data-open] { fill: var(--color-surface); stroke: currentColor; stroke-width: 2; }
+.z-chart .z-donut__key[data-tone="primary"] .z-chart__swatch { box-shadow: inset 0 0 0 1.5px var(--color-chart-line, transparent); }
+.z-chart circle.z-scatter__dot[data-tone="primary"] { stroke: var(--color-chart-line, currentColor); }
+.z-chart [data-tone="primary"] > .z-barlist__fill { box-shadow: inset 0 0 0 1.5px var(--color-chart-line, transparent); }
 .z-chart circle[data-tone="primary"][data-open] { stroke: var(--color-chart-line, currentColor); }
 
 /* Hatching always means "nothing was recorded here". */
@@ -285,3 +288,9 @@
   .z-chart .z-chart__strokes, .z-chart .z-chart__area, .z-chart__group, .z-chart__tick, .z-chart__dot { transition: none; }
   .z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout), .z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout)[data-on] { transition: none; }
 }
+
+/* Stacked areas are bands, each resting on the one below. */
+.z-chart__area[data-stacked] { fill: currentColor; fill-opacity: 0.24; }
+
+.z-chart__over { pointer-events: none; }
+.z-chart__over circle { transition: r var(--duration-fast) var(--ease-standard); }

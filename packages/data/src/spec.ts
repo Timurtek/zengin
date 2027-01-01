@@ -1,7 +1,7 @@
 import { GRAINS, addDays, daysBetween, periods, startOf } from "./time.js";
 import type { Field, FieldSpec, Grain, Problem, Table, ValueFormat } from "./types.js";
 
-export const CHARTS = ["stat", "line", "area", "bar", "donut", "scatter", "table"] as const;
+export const CHARTS = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "table"] as const;
 export type Chart = (typeof CHARTS)[number];
 export const AGGS = ["sum", "average", "ratio", "latest", "min", "max", "rows", "distinct"] as const;
 export type Agg = (typeof AGGS)[number];
@@ -11,7 +11,7 @@ export interface ViewSpec {
   chart?: Chart | "auto";
   /** The column to measure. Left out, rows are counted. */
   measure?: string;
-  /** A second measure, for a scatter. */
+  /** A second measure: the other axis of a scatter, or the line over the bars of a combo. */
   against?: string;
   by?: string;
   split?: string;
@@ -224,16 +224,25 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
 
   // What the chart allows.
   const sums = agg === "sum" || agg === "rows" || (agg === "latest" && measure?.role === "snapshot");
-  const needsBy = chart === "line" || chart === "area" || chart === "bar" || chart === "donut";
+  const needsBy = chart === "line" || chart === "area" || chart === "bar" || chart === "combo" || chart === "donut";
   if (needsBy && !by) say("error", "needs-by", "by", `A ${chart} needs a column to go by.`, '"chart": "stat" shows one number.');
   if (chart === "scatter" && (!measure || !against || measure.role === "none" || against.role === "none")) say("error", "needs-two-measures", "against", "A scatter needs two columns of numbers: measure and against.");
+  if (chart === "histogram" && (!measure || measure.role === "none" || measure.kind === "ratio")) say("error", "needs-numbers", "measure", "A histogram needs a column with a number on each row, to count how the rows spread.", "Name a column of numbers.");
+  if (chart === "histogram" && (by || split)) say("error", "histogram-groups", by ? "by" : "split", "A histogram groups the rows by the size of the number itself.", "Leave out by and split.");
+  if (chart === "combo") {
+    const scale = (f: Field | null): string => (!f ? "rows" : typeof f.format === "object" ? f.format.currency : f.format);
+    if (!measure || !against || against.role === "none") say("error", "needs-two-measures", "against", "A combo needs two columns of numbers: measure for the bars and against for the line.");
+    else if (scale(measure) !== scale(against) || measure.currencyField !== against.currencyField) say("error", "two-scales", "against", `"${measure.name}" and "${against.name}" are in different units. With an axis each, where the line crosses the bars would mean nothing.`, "Use two views, one for each.");
+    else if (split) say("error", "combo-and-split", "split", "A combo already shows two things, so it cannot be split as well.", "Leave out split.");
+    else if (spec.compare) say("error", "compare-and-split", "against", "A view can show a second measure, or the period before, but not both.", "Use two views.");
+  }
   if (by && by === split) say("error", "same-column", "split", `"${by.name}" cannot be both by and split.`);
   if ((chart === "line" || chart === "area") && by && by.kind !== "date" && !by.order && !isOrdered(by)) say("error", "unordered-line", "chart", `"${by.name}" has no order, so a line between its values shows a trend that is not there.`, '"chart": "bar"');
   for (const [key, f] of [["by", by], ["split", split]] as const) {
     if (f && f.kind !== "date" && f.role !== "none" && !isOrdered(f)) say("error", "by-number", key, `"${f.name}" holds ${f.distinct} different numbers, too many to group by.`, "Group by a column of names or dates.");
   }
-  if ((chart === "bar" || chart === "area") && view.baseline === "data") say("error", "baseline-not-zero", "baseline", `The length of a ${chart === "bar" ? "bar" : "fill"} is its value, so it must start at zero.`, 'Leave out baseline, or use "chart": "line".');
-  if ((chart === "bar" || chart === "area") && view.scale === "log") say("error", "log-from-zero", "scale", `A log scale has no zero, so a ${chart === "bar" ? "bar" : "fill"} on it has no true length.`, '"chart": "line"');
+  if ((chart === "bar" || chart === "area" || chart === "combo" || chart === "histogram") && view.baseline === "data") say("error", "baseline-not-zero", "baseline", `The length of a ${chart === "area" ? "fill" : "bar"} is its value, so it must start at zero.`, 'Leave out baseline, or use "chart": "line".');
+  if ((chart === "bar" || chart === "area" || chart === "combo" || chart === "histogram") && view.scale === "log") say("error", "log-from-zero", "scale", `A log scale has no zero, so a ${chart === "area" ? "fill" : "bar"} on it has no true length.`, '"chart": "line"');
   const isStack = view.stacked === true && Boolean(split);
   if (isStack && !sums) say("error", "stack-not-additive", "stacked", `Stacking ${name} puts ${agg === "distinct" ? "counts that overlap" : "rates"} on top of each other, and the height would mean nothing.`, '"stacked": false');
   if (chart === "donut" && !sums) say("error", "slice-not-additive", "chart", `Slices must add up to a whole, and ${name} does not.`, '"chart": "bar"');

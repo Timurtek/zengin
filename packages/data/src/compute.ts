@@ -1,5 +1,6 @@
 import { add, round } from "./sum.js";
-import { MAX_SERIES, type Agg, type Chart, type Resolved } from "./spec.js";
+import { defaultAgg, MAX_SERIES, type Agg, type Chart, type Resolved } from "./spec.js";
+import { formatValue } from "./words.js";
 import { addDays, next, periodLabel, periods, startOf, weekday } from "./time.js";
 import type { Field, Grain, Notice, Table, ValueFormat } from "./types.js";
 
@@ -8,6 +9,8 @@ export interface Series {
   values: (number | null)[];
   /** The period before, drawn underneath. */
   compare?: boolean;
+  /** Drawn as a line over the bars. */
+  line?: boolean;
 }
 
 /** Now against before, both on the days the two periods share. */
@@ -41,8 +44,9 @@ export interface ChartData {
   comparedDays: number | null;
   /** The last period is still running. */
   partial: boolean;
-  /** Scatter only. */
+  /** Scatter only: the second measure and the first, for each row. */
   points: [number, number][];
+  against: { label: string; format: ValueFormat } | null;
   rowsUsed: number;
   rowsRead: number;
   range: { from: string; to: string } | null;
@@ -50,6 +54,7 @@ export interface ChartData {
 }
 
 const BLANK = "(blank)";
+const MAX_LABELS = 100_000;
 const nums = (f: Field, rows: readonly number[]): number[] => rows.flatMap((i) => (typeof f.values[i] === "number" ? [f.values[i]] : []));
 
 /** One number for a set of rows. `scope` is the wider set that decides which day is the latest. */
@@ -137,13 +142,24 @@ export function compute(v: Resolved, table: Table): ChartData {
     chart: v.chart, title: v.title ?? spoken, measure: spoken, agg: v.agg, by: v.by?.label ?? null, split: v.split?.label ?? null, format: v.format, grain: isTime ? v.grain : null,
     labels: [], dates: null, series: [], stacked: v.stacked, total: value(used),
     change: pair ? changeOf(value(pair.now), value(pair.was)) : null, changes: null, comparedDays: pair?.days ?? null,
-    partial: false, points: [], rowsUsed: used.length, rowsRead: table.size, range: v.range ? { from: v.range.from, to: v.range.to } : null, notices,
+    partial: false, points: [], against: null, rowsUsed: used.length, rowsRead: table.size, range: v.range ? { from: v.range.from, to: v.range.to } : null, notices,
   };
 
   if (v.chart === "scatter") {
     out.points = used.flatMap((i) => (typeof v.measure!.values[i] === "number" && typeof v.against!.values[i] === "number" ? [[v.against!.values[i], v.measure!.values[i]] as [number, number]] : [])).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    out.against = { label: v.against!.label, format: v.against!.format };
     if (!v.title) out.title = `${name} against ${v.against!.label.toLowerCase()}`;
     return out;
+  }
+  if (v.chart === "histogram") return Object.assign(out, spreadOf(v, used, name), v.title ? { title: v.title } : {});
+  if (v.chart === "combo") {
+    // The same points for both, so the bars decide the order and the line follows it.
+    const [bars, line] = [v.measure!, v.against!].map((f, i) => compute({ ...v, chart: "bar", measure: f, agg: i ? defaultAgg(f) : v.agg, before: null, limit: MAX_LABELS }, table)) as [ChartData, ChartData];
+    const place = new Map(line.labels.map((l, i) => [l, i]));
+    const keep = isTime ? bars.labels.length : Math.min(v.limit, bars.labels.length);
+    if (keep < bars.labels.length) notices.push({ code: "cut", level: "warn", message: `Shows the largest ${keep} of ${bars.labels.length}; the total covers them all.` });
+    notices.push(...bars.notices);
+    return { ...bars, chart: "combo", title: v.title ?? `${bars.measure} and ${line.measure.toLowerCase()} by ${isTime ? v.grain : v.by!.label.toLowerCase()}`, labels: bars.labels.slice(0, keep), series: [{ name: bars.measure, values: bars.series[0]!.values.slice(0, keep) }, { name: line.measure, line: true, values: bars.labels.slice(0, keep).map((l) => line.series[0]!.values[place.get(l)!] ?? null) }], notices };
   }
   if (!v.by) {
     if (v.date && used.length) Object.assign(out, trend(v, table));
@@ -194,6 +210,34 @@ export function compute(v: Resolved, table: Table): ChartData {
     out.changes = bars.map((b) => changeOf(value(part(pair.now, b.name), pair.now) ?? zero, value(part(pair.was, b.name), pair.was) ?? zero));
   }
   return out;
+}
+
+/** How many rows fall in each range of the measure. Ranges are round numbers, each holding its lower end. */
+function spreadOf(v: Resolved, used: readonly number[], name: string): Partial<ChartData> {
+  const f = v.measure!;
+  const values = nums(f, used);
+  const [low, high] = values.reduce(([a, b], x) => [Math.min(a, x), Math.max(b, x)], [Infinity, -Infinity]);
+  const raw = (high - low) / Math.min(20, Math.max(5, Math.ceil(Math.sqrt(values.length)))) || 1;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const nice = ([1, 2, 5, 10].find((n) => n * pow >= raw * 0.999) ?? 10) * pow;
+  const step = f.decimals === 0 ? Math.max(1, Math.round(nice)) : nice;
+  // Counted in steps and not in sums of them, so 0.3 lands in the range that starts at 0.3.
+  const slot = (x: number): number => Math.floor(Number((x / step).toFixed(9)));
+  const first = values.length ? slot(low) : 0;
+  const counts = Array.from({ length: values.length ? slot(high) - first + 1 : 0 }, () => 0);
+  for (const x of values) counts[slot(x) - first]!++;
+  const edge = (i: number): string => {
+    const n = Number(((first + i) * step).toFixed(9));
+    // Round ranges need no cents: $0 to $100.
+    return typeof f.format === "object" && Number.isInteger(step) ? formatValue(n, f.format).replace(/\.00$/, "") : formatValue(n, f.format);
+  };
+  const single = f.decimals === 0 && step === 1;
+  const missing = used.length - values.length;
+  return {
+    title: `How ${name.toLowerCase()} is spread`, measure: "Rows", agg: "rows", by: name, format: "number", total: values.length, change: null, comparedDays: null,
+    labels: counts.map((_, i) => (single ? edge(i) : `${edge(i)} to ${edge(i + 1)}`)), series: [{ name: "Rows", values: counts }],
+    ...(missing ? { notices: [{ code: "no-value", level: "info" as const, message: `${missing} row${missing > 1 ? "s have" : " has"} no ${name.toLowerCase()} and ${missing > 1 ? "are" : "is"} not counted.` }] } : {}),
+  };
 }
 
 function folded(parts: { name: string }[], f: Field, notices: Notice[]): void {

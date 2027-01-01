@@ -1,0 +1,28 @@
+/* A ranked list: a name with room to be read, its value, and a bar under both. */
+.z-barlist { font-size: var(--text-sm); }
+.z-barlist__key { margin: 0 0 var(--spacing-4); color: var(--color-text-muted); }
+.z-barlist__key .z-barlist__mark { display: inline-block; margin-right: var(--spacing-1); vertical-align: -2px; }
+.z-barlist__rows { display: grid; gap: var(--spacing-1); margin: 0; padding: 0; list-style: none; }
+.z-barlist__rows li { transition: opacity var(--duration-normal) var(--ease-standard); }
+.z-barlist__rows li[data-dim] { opacity: 0.45; }
+.z-barlist__rows:hover li:not(:hover):not([data-dim]) { opacity: 0.6; }
+.z-barlist__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: var(--spacing-1) var(--spacing-3); width: 100%; padding: var(--spacing-2) 0; color: inherit; font: inherit; text-align: left; background: none; border: 0; }
+.z-barlist[data-compares] .z-barlist__row { grid-template-columns: minmax(0, 1fr) auto 5.5rem; }
+button.z-barlist__row { cursor: pointer; }
+button.z-barlist__row:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.z-barlist__name { font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.z-barlist__value { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; }
+.z-barlist__change { display: inline-flex; align-items: center; justify-self: end; gap: var(--spacing-1); color: var(--color-text-muted); font-weight: var(--font-weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.z-barlist__change svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.z-barlist__change[data-good="true"] { color: var(--color-success-soft-foreground); }
+.z-barlist__change[data-good="false"] { color: var(--color-danger-soft-foreground); }
+.z-barlist__track { position: relative; grid-column: 1 / -1; height: 8px; background: color-mix(in srgb, var(--color-text) 6%, transparent); border-radius: min(var(--radius-sm), 4px); }
+@keyframes z-barlist-grow { from { transform: scaleX(0); } }
+.z-barlist__fill { position: absolute; inset-block: 0; background: currentColor; border-radius: inherit; transform-origin: left; animation: z-barlist-grow calc(var(--duration-slow) * 1.5) var(--ease-emphasized) backwards; transition: left var(--duration-slow) var(--ease-emphasized), width var(--duration-slow) var(--ease-emphasized); }
+.z-barlist__mark { width: 2px; height: 14px; background: var(--color-text); }
+.z-barlist__track .z-barlist__mark { position: absolute; top: -3px; transform: translateX(-50%); box-shadow: 0 0 0 1.5px var(--color-surface); transition: left var(--duration-slow) var(--ease-emphasized); }
+
+@media (prefers-reduced-motion: reduce) {
+  .z-barlist__fill { animation: none; transition: none; }
+  .z-barlist__rows li, .z-barlist__track .z-barlist__mark { transition: none; }
+}

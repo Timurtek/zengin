@@ -23,6 +23,8 @@ export function buildRegistry(opts: { root: string; version?: string }): Registr
     cx: "Joins class names, dropping falsy values. Every component imports it.",
     icons: "The icon vocabulary: one component per name, drawn by Zengin UI until zengin icons <set> points the names at a react-icons set.",
     chart: "Scales, paths and the width hook the chart components share.",
+    glide: "The spring that moves a chart's cursor and panel, outside React.",
+    refs: "Joins two refs to one element.",
     markdown: "The markdown subset models produce, parsed into blocks for the Markdown component.",
   };
   for (const file of readdirSync(join(ui, "src", "internal")).sort()) {

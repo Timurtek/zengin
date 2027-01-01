@@ -1,7 +1,8 @@
-import { forwardRef, useRef, useState, type HTMLAttributes, type MutableRefObject, type Ref } from "react";
-import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, formatOrMissing, formats, isValue, plotProps, readoutAbove, readoutLeft, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { forwardRef, useRef, useState, type HTMLAttributes } from "react";
+import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, formatOrMissing, formats, isValue, linePath, plotProps, readoutAbove, readoutLeft, segments, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 import { place, useGlide } from "../../internal/glide.js";
+import { mergeRefs } from "../../internal/refs.js";
 
 export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   /** One or more series of equal length; several draw grouped bars per label. `null` draws no bar and reads "No data". */
@@ -12,6 +13,8 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   height?: number;
   /** Stack the series in one bar per label, for parts of a total. */
   stacked?: boolean;
+  /** Bars touch, for neighboring ranges of one number: a histogram. */
+  joined?: boolean;
   showGrid?: boolean;
   showAxis?: boolean;
   /** Show the values as a table under the chart. Assistive tech gets the table either way. */
@@ -29,25 +32,28 @@ const MAX_BAR = 28;
 
 /** A bar chart for values by category: signups by plan, revenue by region. Hovering a group, or the arrow keys, shows its values. */
 export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarChart(
-  { series, labels, height = 240, stacked = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, className, ...rest },
+  { series, labels, height = 240, stacked = false, joined = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const count = Math.max(0, ...series.map((s) => s.values.length));
-  const { min, max, ticks } = extent(series, stacked);
+  const over = series.filter((s) => s.line);
+  const sums = (sign: 1 | -1) => Array.from({ length: count }, (_, i) => series.reduce((n, s) => n + (!s.line && isValue(s.values[i]) && s.values[i]! * sign > 0 ? s.values[i]! : 0), 0));
+  const { min, max, ticks } = extent(stacked ? [{ name: "", values: sums(1) }, { name: "", values: sums(-1) }, ...over] : series);
   const { full, axis } = formats(format, formatValue);
   const frame: Frame = { width, height, ...(showAxis ? { ...FRAME_PAD, left: axisWidth(ticks.map(axis)) } : { top: 4, right: 4, bottom: 4, left: 4 }) };
   const toned = toneSeries(series);
+  const barred = toned.filter((s) => !s.line);
   const label = rest["aria-label"];
   const inner = width - frame.left - frame.right;
   const groupWidth = count > 0 ? inner / count : 0;
-  const perGroup = stacked ? 1 : Math.max(1, toned.length);
+  const perGroup = stacked ? 1 : Math.max(1, barred.length);
   const between = perGroup > 1 ? Math.min(4, groupWidth * 0.04) : 0;
-  const barWidth = Math.max(2, Math.min(MAX_BAR, (groupWidth * (perGroup > 1 ? 0.72 : 0.56) - between * (perGroup - 1)) / perGroup));
+  const barWidth = Math.max(joined ? 1 : 2, joined && perGroup === 1 ? groupWidth - 1 : Math.min(MAX_BAR, (groupWidth * (perGroup > 1 ? 0.72 : 0.56) - between * (perGroup - 1)) / perGroup));
   const groupInset = (groupWidth - barWidth * perGroup - between * (perGroup - 1)) / 2;
-  const radius = Math.min(6, barWidth / 3);
-  const labelled = new Set(axisLabelIndexes(count, Math.floor(inner / 48)));
+  const radius = joined ? Math.min(3, barWidth / 3) : Math.min(6, barWidth / 3);
+  const labelled = new Set(axisLabelIndexes(count, Math.floor(inner / Math.max(48, ...(labels ?? []).map((l) => l.length * 6.6 + 12)))));
   const baseline = yAt(frame, Math.max(min, 0), min, max);
 
   const active = hover !== null && hover < count ? hover : null;
@@ -92,11 +98,11 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
             // Where the next piece of a stack starts, above and below zero.
             let above = 0;
             let below = 0;
-            const last = toned.reduce((n, s, k) => (isValue(s.values[i]) && s.values[i] !== 0 ? k : n), -1);
+            const last = barred.reduce((n, s, k) => (isValue(s.values[i]) && s.values[i] !== 0 ? k : n), -1);
             return (
               <g key={i} className="z-chart__group" data-dim={(active !== null && active !== i) || undefined} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
                 <rect x={frame.left + i * groupWidth} y={frame.top} width={groupWidth} height={height - frame.top - frame.bottom} fill="transparent" />
-                {toned.map((s, k) => {
+                {barred.map((s, k) => {
                   const v = s.values[i];
                   if (!isValue(v)) return null;
                   const from = !stacked ? Math.max(min, 0) : v < 0 ? below : above;
@@ -115,13 +121,19 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                   );
                 })}
                 {showAxis && labels?.[i] && labelled.has(i) && (
-                  <text className="z-chart__tick" x={frame.left + i * groupWidth + groupWidth / 2} y={height - 8} textAnchor="middle">
+                  <text className="z-chart__tick" x={Math.max(labels[i].length * 3.3, Math.min(width - labels[i].length * 3.3, frame.left + i * groupWidth + groupWidth / 2))} y={height - 8} textAnchor="middle">
                     {labels[i]}
                   </text>
                 )}
               </g>
             );
           })}
+          {toned.filter((s) => s.line).map((s) => (
+            <g key={s.name} className="z-chart__over" data-tone={s.tone}>
+              {segments(s.values, (v, i) => [middle(i), yAt(frame, v, min, max)]).map((run, r) => <path key={r} className="z-chart__line" data-kind="over" d={linePath(run, false)} />)}
+              {s.values.map((v, i) => isValue(v) && <circle key={i} data-tone={s.tone} data-open="" cx={middle(i)} cy={yAt(frame, v, min, max)} r={active === i ? 4.5 : 3} />)}
+            </g>
+          ))}
         </svg>
       </div>
       {shown !== null && (
@@ -141,15 +153,5 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
     </div>
   );
 });
-
-function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): (el: T | null) => void {
-  return (el) => {
-    for (const r of refs) {
-      if (!r) continue;
-      if (typeof r === "function") r(el);
-      else (r as MutableRefObject<T | null>).current = el;
-    }
-  };
-}
 
 export type { ChartTone, Series };

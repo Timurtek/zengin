@@ -24,6 +24,9 @@ export { Popover, type PopoverProps, type PopoverContentProps, type PopoverSize 
 export { Progress, type ProgressProps, type ProgressSize, type ProgressTone } from "./components/progress/progress.js";
 export { Separator, type SeparatorProps, type SeparatorOrientation } from "./components/separator/separator.js";
 export { TextArea, type TextAreaProps, type TextAreaSize, type TextAreaResize } from "./components/text-area/text-area.js";
+export { BarList, type BarListProps, type BarListItem } from "./components/bar-list/bar-list.js";
+export { DonutChart, type DonutChartProps, type DonutChartPart } from "./components/donut-chart/donut-chart.js";
+export { ScatterChart, type ScatterChartProps, type ScatterChartPoint } from "./components/scatter-chart/scatter-chart.js";
 export { LineChart, type LineChartProps, type LineChartCurve, type LineChartNote } from "./components/line-chart/line-chart.js";
 export { BarChart, type BarChartProps } from "./components/bar-chart/bar-chart.js";
 export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline.js";

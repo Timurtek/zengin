@@ -1,4 +1,4 @@
-import { BarChart, LineChart } from "@zenginui/ui";
+import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "@zenginui/ui";
 import { formatValue, headline, percent, type Change, type ChartData } from "@zenginui/data";
 
 /** Everything the page shows. Only grouped numbers: the rows themselves stay in the source file. */
@@ -23,36 +23,6 @@ function Delta({ change }: { change: Change | null }) {
 }
 
 const present = (v: (number | null)[]): number[] => v.filter((n): n is number => n !== null);
-
-/** Bars from largest to smallest, with names that have room. With a comparison, a mark shows the period before. */
-function Ranked({ d }: { d: ChartData }) {
-  const values = d.series[0]!.values.map((v, i) => d.changes?.[i]?.now ?? v);
-  const was = d.labels.map((_, i) => d.changes?.[i]?.before ?? null);
-  const all = [0, ...present(values), ...present(was)];
-  const [low, high] = [Math.min(...all), Math.max(...all)];
-  const at = (v: number): number => ((v - low) / (high - low || 1)) * 100;
-  return (
-    <>
-      {d.changes && <p className="zs-key"><i className="zs-mark" /> The period before. Bars and marks cover the {d.comparedDays} days both periods have; the amounts cover every day.</p>}
-      <ul className="zs-bars">
-        {d.labels.map((name, i) => {
-          const v = values[i] ?? null;
-          return (
-            <li key={name}>
-              <span className="zs-name" title={name}>{name}</span>
-              <span className="zs-num">{formatValue(d.series[0]!.values[i] ?? null, d.format)}</span>
-              {d.changes && <Delta change={d.changes[i] ?? null} />}
-              <span className="zs-track">
-                {v !== null && <span className="zs-fill" style={{ left: `${at(Math.min(v, 0))}%`, width: `${at(Math.max(v, 0)) - at(Math.min(v, 0))}%` }} />}
-                {was[i] !== null && <span className="zs-mark" style={{ left: `${at(was[i]!)}%` }} />}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
 
 function Numbers({ d }: { d: ChartData }) {
   return (
@@ -81,9 +51,13 @@ function Drawing({ d }: { d: ChartData }) {
   const common = { "aria-label": d.title, format: d.format, height: 320, series: d.series } as const;
   // Days sit at their true distance in time. Longer periods carry a name of their own, "Mar 2026" or "Q1 2026".
   const points = d.grain === "day" && d.dates ? { dates: d.dates } : { labels: d.labels };
-  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...points} area={d.chart === "area"} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
+  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...points} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
   if (d.chart === "bar" && (d.grain || d.series.length > 1)) return <BarChart {...common} labels={d.labels} stacked={d.stacked} />;
-  if (d.chart === "bar") return <Ranked d={d} />;
+  if (d.chart === "combo") return <BarChart {...common} labels={d.labels} />;
+  if (d.chart === "histogram") return <BarChart {...common} labels={d.labels} joined />;
+  if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} size={240} label={d.measure} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, ...(/^Other \(\d+\)$/.test(name) ? { tone: "neutral" as const } : {}) }))} />;
+  if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={380} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
+  if (d.chart === "bar") return <BarList aria-label={d.title} format={d.format} beforeLabel={`The period before. Bars and marks cover the ${d.comparedDays} days both periods have; the amounts cover every day.`} items={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(d.changes?.[i] ? { now: d.changes[i].now, before: d.changes[i].before } : {}) }))} />;
   if (d.chart === "table") return <Numbers d={d} />;
   // The line behind a single number: no axes, but a day with no rows is still a hole in it.
   return present(d.series[0]?.values ?? []).length > 1 ? <LineChart {...common} {...points} aria-label={`${d.measure} by ${d.grain}`} height={96} showAxis={false} partial={d.partial} /> : null;
@@ -102,7 +76,7 @@ export function Page({ chart: d, source, notes }: PageData) {
       </header>
       {d.total !== null && d.chart !== "scatter" && (
         <p className="zs-total">
-          <strong>{formatValue(d.total, d.format)}</strong>
+          <strong>{formatValue(d.total, d.format)}{d.chart === "histogram" ? " rows" : ""}</strong>
           {d.change && <Delta change={d.change} />}
         </p>
       )}

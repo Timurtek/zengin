@@ -59,6 +59,7 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
   const numbers = table.fields.filter((f) => f.role !== "none" && f.distinct > 4);
   const other = want.against !== undefined ? field(want.against) : numbers.find((f) => f !== measure);
   if (measure && other && want.by === undefined && table.size >= 8) put("scatter", want.against !== undefined ? 0.99 : 0.35, [`Each row has both ${what} and ${other.label.toLowerCase()}`], undefined, { against: other.name });
+  if (measure && want.by === undefined && want.split === undefined && want.agg === undefined && table.size >= 20 && measure.distinct > 8) put("histogram", 0.25, [`Shows whether ${what} is mostly small, mostly large or even`]);
   if (want.by === undefined) put("stat", date || best ? 0.4 : 0.9, [date || best ? "One number, when the total is the point" : "There is nothing to break the number down by"]);
   return found.sort((a, b) => b.score - a.score);
 }

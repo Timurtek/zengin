@@ -15,12 +15,12 @@ describe("buildRegistry", () => {
   it("has every Zengin UI component, the shared items, and the three templates", () => {
     const by = (t: string) => registry.items.filter((i) => i.type === t).map((i) => i.name);
     expect(by("component")).toEqual([
-      "avatar", "badge", "bar-chart", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "empty-state", "kanban", "kbd", "line-chart", "loader",
-      "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
+      "avatar", "badge", "bar-chart", "bar-list", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "donut-chart", "empty-state", "kanban", "kbd", "line-chart", "loader",
+      "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "scatter-chart", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
       "stat-tile", "suggestions", "switch", "table", "tabs", "text-area", "text-field", "toast", "tool-call", "tooltip",
     ]);
     expect(by("template")).toEqual(["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront"]);
-    expect(by("lib")).toEqual(["lib-chart", "lib-cx", "lib-icons", "lib-markdown"]);
+    expect(by("lib")).toEqual(["lib-chart", "lib-cx", "lib-glide", "lib-icons", "lib-markdown", "lib-refs"]);
     // A component that composes others depends on them, so `zengin add markdown` brings code-block and table.
     expect(registry.items.find((i) => i.name === "markdown")!.registryDependencies).toEqual(expect.arrayContaining(["lib-markdown", "code-block", "table"]));
     // A chart component depends on the chart helper as well as cx, and imports both through the alias.

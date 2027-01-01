@@ -100,11 +100,12 @@ Mock options:
 Show options:
   --measure <column>    what to measure (default: the amount the table is most likely about)
   --by <column>         what to go by: a date, or a column of names
+  --against <column>    a second measure: the other axis of a scatter, the line of a combo
   --split <column>      one line or bar for each value of this column, five at most
-  --chart <name>        stat | line | area | bar | table (default: the one that fits)
+  --chart <name>        stat | line | area | bar | combo | histogram | donut | scatter | table (default: the one that fits)
   --agg <how>           sum | average | latest | min | max | rows | distinct (default: what the column allows)
   --grain <period>      day | week | month | quarter | year
-  --stacked             with --split: one bar per name, in parts
+  --stacked             with --split: one bar or area, in parts
   --limit <n>           names shown before the rest become Other (default: 10)
   --range <range>       last-30-days, or any number of days
   --compare             against the same number of days before; needs --range
@@ -325,7 +326,7 @@ function showOption(show: ShowOptions, arg: string, next: () => string): boolean
   const name = eq < 0 ? arg : arg.slice(0, eq);
   const value = (): string => (eq < 0 ? next() : arg.slice(eq + 1));
   const view = show.view as Record<string, unknown>;
-  if (["--measure", "--by", "--split", "--chart", "--agg", "--grain"].includes(name)) view[name.slice(2)] = value();
+  if (["--measure", "--against", "--by", "--split", "--chart", "--agg", "--grain"].includes(name)) view[name.slice(2)] = value();
   else if (name === "--limit") view["limit"] = asInt(value(), "--limit");
   else if (name === "--stacked") view["stacked"] = true;
   else if (name === "--range") show.range = value();
