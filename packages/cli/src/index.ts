@@ -46,6 +46,8 @@ Usage:
 Init options:
   --from shadcn         read the theme CSS, Tailwind config and components/ui; write zengin/ and zengin.config.yaml
   --from package <name> read node_modules/<name>: tokens from its stylesheet (names kept), manifest from its .d.ts
+  --tokens <css>        with --from package: the stylesheet(s) that hold the tokens, when the package's own do not
+                        (default: the package's, else the project's :root sheets, else the package's dependencies')
   --from claude-design  read the export in --dir (default: here); contracts are cross-checked against _adherence.oxlintrc.json
   --dir <path>          project directory (default: cwd)
   --force               overwrite existing zengin/ definitions and config
@@ -141,10 +143,10 @@ Exit codes: 0 clean or below --fail-on, 1 violations at or above --fail-on, 2 us
 `;
 
 interface Parsed {
-  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "help";
+  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "help" | "version";
   positional: string[];
   check: CheckOptions;
-  init: { from?: string; dir?: string; force: boolean };
+  init: { from?: string; dir?: string; force: boolean; tokens: string[] };
   report: { repo?: string; includeViolations: boolean; out?: string; into?: string; at?: string; commit?: string; ref?: string };
   rollup: { previous?: string; format: "markdown" | "json" | "html"; out?: string };
   scaffold: ScaffoldOptions;
@@ -155,9 +157,11 @@ interface Parsed {
 export function parseArgs(argv: string[], cwd: string): Parsed {
   const check: CheckOptions = { ...DEFAULT_CHECK, cwd, paths: [] };
   const positional: string[] = [];
+  let wantsHelp = false;
+  let wantsVersion = false;
   let command: Parsed["command"] | undefined;
   const rules: RuleId[] = [];
-  const initOpts: Parsed["init"] = { force: false };
+  const initOpts: Parsed["init"] = { force: false, tokens: [] };
   const reportOpts: Parsed["report"] = { includeViolations: false };
   const rollupOpts: Parsed["rollup"] = { format: "markdown" };
   const scaffold: ScaffoldOptions = { storybook: true, force: false, list: false, write: false };
@@ -179,7 +183,8 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
         positional.push(a);
       }
     } else if (!a.startsWith("-")) positional.push(a);
-    else if (a === "-h" || a === "--help") command = "help";
+    else if (a === "-h" || a === "--help") wantsHelp = true;
+    else if (a === "-v" || a === "--version") wantsVersion = true;
     else if (a === "--config" || a === "-c") check.config = value();
     else if (a.startsWith("--config=")) check.config = a.slice(9);
     else if (a === "--changed") check.changed = argv[i + 1] && !argv[i + 1]!.startsWith("-") ? argv[++i]! : "HEAD";
@@ -195,6 +200,8 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
     else if (a.startsWith("--format=")) rawFormat = a.slice(9);
     else if (a === "--max") check.max = asInt(value());
     else if (a.startsWith("--max=")) check.max = asInt(a.slice(6));
+    else if (a === "--tokens") initOpts.tokens.push(...value().split(",").filter(Boolean));
+    else if (a.startsWith("--tokens=")) initOpts.tokens.push(...a.slice(9).split(",").filter(Boolean));
     else if (a === "--cap") audit.cap = asInt(value(), "--cap");
     else if (a.startsWith("--cap=")) audit.cap = asInt(a.slice(6), "--cap");
     else if (a === "--from") initOpts.from = value();
@@ -278,6 +285,9 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
       check.format = asFormat(rawFormat);
     }
   }
+  // `zengin init --help` is help for init: the command it came with is the topic, as `zengin help init` names it
+  if (wantsHelp) return { command: "help", positional: command && command !== "help" ? [command] : positional.slice(0, 1), check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
+  if (wantsVersion) return { command: "version", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
   if (initOpts.from && !["shadcn", "package", "claude-design"].includes(initOpts.from)) throw new Error(`--from supports "shadcn", "claude-design" and "package <name>" (got ${initOpts.from}).`);
   return { command: command ?? "check", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
 }
@@ -344,7 +354,7 @@ export function telemetry(arg: string | undefined, env: Record<string, string | 
 
 /** The one first-run question, at a terminal only; Enter is no, and either answer is stored so it is never asked again. */
 async function askOnce(command: Parsed["command"]): Promise<void> {
-  if (command === "help" || command === "telemetry") return;
+  if (command === "help" || command === "version" || command === "telemetry") return;
   if (!shouldAsk(Boolean(process.stdin.isTTY && process.stdout.isTTY && process.stderr.isTTY))) return;
   const yes = await askConsent(process.stdin, process.stderr);
   try {
@@ -355,12 +365,30 @@ async function askOnce(command: Parsed["command"]): Promise<void> {
   }
 }
 
+/** Help for one command: its usage lines and its options section, with how to see the rest. */
+export function helpFor(topic: string | undefined): string {
+  if (!topic) return HELP;
+  const lines = HELP.split("\n");
+  const usage = lines.filter((l) => new RegExp(`^  zengin ${topic}( |$)`).test(l));
+  if (!usage.length) return `zengin has no command "${topic}".\n\n${HELP}`;
+  const heading = HELP_SECTION[topic] ?? `${topic.charAt(0).toUpperCase()}${topic.slice(1)} options:`;
+  const start = lines.indexOf(heading);
+  const section: string[] = [];
+  if (start >= 0) for (let i = start; i < lines.length && lines[i] !== ""; i++) section.push(lines[i]!);
+  return ["Usage:", ...usage, "", ...(section.length ? [...section, ""] : []), "Every command: zengin --help", ""].join("\n");
+}
+
+const HELP_SECTION: Record<string, string> = { create: "Create and add options:", add: "Create and add options:" };
+
 async function main(): Promise<void> {
   const parsed = parseArgs(process.argv.slice(2), process.cwd());
   await askOnce(parsed.command);
   switch (parsed.command) {
     case "help":
-      process.stdout.write(HELP);
+      process.stdout.write(helpFor(parsed.positional[0]));
+      return;
+    case "version":
+      process.stdout.write(`${VERSION}\n`);
       return;
     case "telemetry":
       process.stdout.write(telemetry(parsed.positional[0]) + "\n");
@@ -377,7 +405,7 @@ async function main(): Promise<void> {
       } else if (parsed.init.from === "package") {
         const pkgName = parsed.positional[0];
         if (!pkgName) throw new Error("zengin init --from package needs the package name, e.g. zengin init --from package @umami/react-zen");
-        process.stdout.write(initFromPackage(dir, pkgName, parsed.init.force) + "\n");
+        process.stdout.write(initFromPackage(dir, pkgName, parsed.init.force, parsed.init.tokens) + "\n");
       } else {
         const path = init(dir);
         process.stdout.write(`Wrote ${path}. Edit system.package to point at your design system, then run: zengin check\n`);

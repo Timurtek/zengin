@@ -4,7 +4,8 @@
 
 ### Patch Changes
 
-- Updated dependencies [[`98c6aff`](https://github.com/Timurtek/zengin/commit/98c6afff19b4c968cb93ffa3ea514ebfc49e6434)]:
+- [#48](https://github.com/Timurtek/zengin/pull/48) [`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3) Thanks [@Timurtek](https://github.com/Timurtek)! - The MIT license text ships with the package. Every package already declared MIT; none carried the file.
+- Updated dependencies [[`98c6aff`](https://github.com/Timurtek/zengin/commit/98c6afff19b4c968cb93ffa3ea514ebfc49e6434), [`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3), [`4ec0102`](https://github.com/Timurtek/zengin/commit/4ec0102b7b0449dfcec91f010c63efd2ab67bd27), [`102076b`](https://github.com/Timurtek/zengin/commit/102076b602fcc53d71afdb59423490e6128ed756)]:
   - @zenginui/cli@0.12.0
 
 ## 0.2.0

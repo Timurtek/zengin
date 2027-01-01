@@ -26,6 +26,7 @@ const PAGES = [
   // fails when someone improves a headline teaches people to ignore the check.
   { path: "/", expect: "<title>Zengin", why: "the marketing page" },
   { path: "/why/", expect: "Why Zengin", why: "the positioning page, first in the nav" },
+  { path: "/privacy/", expect: "what Zengin collects", why: "the privacy page, linked from every footer" },
   { path: "/robots.txt", expect: "Sitemap:", why: "what a crawler reads first" },
   { path: "/sitemap.xml", expect: "zengin.timurtek.com/why/", why: "the sitemap, and that the why page is in it" },
   { path: "/docs/", expect: "Zengin docs", why: "the documentation, linked from the nav" },
