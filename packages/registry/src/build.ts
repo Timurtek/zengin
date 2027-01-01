@@ -296,6 +296,8 @@ function templateFrom(opts: { root: string; dir: string; name: string; title: st
     if (rel.startsWith("src/styles/generated/")) continue;
     if (SITE_ONLY.has(rel)) continue;
     let content = read(p);
+    // Zengin's privacy page describes Zengin: a created project's footer must not link to it as its own.
+    content = content.replace(/[ \t]*<a href="\/privacy\/">Privacy<\/a>\r?\n/, "");
     if (rel === "src/main.tsx") content = content.replace(/import "\.\/preview-theme";\r?\n/, "");
     content = content.replace(/import \{ startMeasuring \} from "\.\/measure";\r?\n(\r?\n)?startMeasuring\(\);\r?\n/, "");
     if (/\.(tsx?|css)$/.test(rel)) {

@@ -74,6 +74,9 @@ describe("buildRegistry", () => {
     for (const item of registry.items.filter((i) => i.type === "template")) {
       for (const f of item.files) expect(f.content, `${item.name} ${f.path}`).not.toMatch(/site-errors|posthog/i);
     }
+    // The privacy page is Zengin's own: neither the page nor the footer's link to it ships in the template.
+    for (const f of marketing.files) expect(f.content, f.path).not.toMatch(/\/privacy\//);
+    expect(paths.some((p) => p.includes("privacy"))).toBe(false);
     // The default theme spells out the system's tokens so it resets any brand it is applied over.
     const def = registry.items.find((i) => i.name === "default")!;
     expect(def.files[0]!.content).toContain("--color-primary: #2563eb;");
