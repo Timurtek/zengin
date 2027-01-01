@@ -75,6 +75,7 @@ async function visit(browser, outDir, { doNotTrack = false, act } = {}) {
   const requests = [];
   const feedback = [];
   const forms = [];
+  let privacyCoversForm;
   try {
     const page = await context.newPage();
     // posthog-js drops events from bots, and an automated headless Chrome says it is one three ways (its user
@@ -108,11 +109,14 @@ async function visit(browser, outDir, { doNotTrack = false, act } = {}) {
       // posthog-js batches; give it time to flush before leaving the page.
       await new Promise((r) => setTimeout(r, 3500));
     }
+    await page.goto(`http://localhost:${PORT}/privacy/`, { waitUntil: "networkidle0" });
+    await page.waitForSelector("#privacy");
+    privacyCoversForm = Boolean(await page.$("#feedback-form"));
   } finally {
     await context.close();
     await new Promise((r) => server.httpServer.close(r));
   }
-  return { events, requests, feedback, forms };
+  return { events, requests, feedback, forms, privacyCoversForm };
 }
 
 function assert(condition, message) {
@@ -160,6 +164,7 @@ try {
   assert(tracked.requests.every((u) => !/\/(flags|decide|array|static)\b/.test(new URL(u).pathname)), "no flags, remote config or scripts are fetched from PostHog");
 
   assert(tracked.forms.every(Boolean), "a build with VITE_FEEDBACK_ENDPOINT shows the feedback form in the footer of both pages");
+  assert(tracked.privacyCoversForm, "that build's privacy page says what the form sends");
   const [message] = tracked.feedback;
   assert(
     tracked.feedback.length === 1 && message.product === "ZenginUI" && message.text === FEEDBACK_TEXT && message.contact === FEEDBACK_EMAIL && message.page === "/" && typeof message.id === "string",
@@ -177,6 +182,7 @@ try {
   const silent = await visit(browser, withoutKey, { act: copyCreateCommand });
   assert(silent.requests.length === 0, "a build without VITE_POSTHOG_KEY sends nothing");
   assert(silent.forms.every((shown) => !shown) && silent.feedback.length === 0, "a build without VITE_FEEDBACK_ENDPOINT has no feedback form and posts nothing");
+  assert(!silent.privacyCoversForm, "and its privacy page does not mention a form");
 } finally {
   await browser.close();
 }

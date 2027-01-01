@@ -58,6 +58,7 @@ The footer of both pages carries a feedback form (`examples/marketing-site/src/f
 
 - The webhook's URL comes from **`VITE_FEEDBACK_ENDPOINT`**, set in the Vercel project for the site. **No URL means no form**: in dev, in CI and in previews it is not shown and nothing is sent.
 - The email address is optional and the form says what it is for. It goes to the webhook only, never to PostHog.
+- The privacy page has a "Sending feedback" section, shown only in builds that have the form. It names where a message goes (our own system, a Discord notice, Claude) and that the address goes to none of the outside ones. Change the n8n workflow or ORG Brain's handling, and change that section with it.
 - Like `measure.ts`, the form and its stylesheet (`src/feedback.css`) are `SITE_ONLY`, and the template's `Footer.tsx` is written without them.
 - Open-source readers can also use [GitHub Discussions](https://github.com/Timurtek/zengin/discussions), linked from the README; ORG Brain reads those itself.
 

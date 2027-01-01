@@ -1,6 +1,6 @@
 /**
  * The privacy page, at /privacy/. What it says has to match what the code sends: src/measure.ts, site/errors.ts
- * and packages/engine/src/telemetry.ts. Change one of those and this page changes with it.
+ * src/feedback.tsx and packages/engine/src/telemetry.ts. Change one of those and this page changes with it.
  *
  * It lives outside src/ because src/ is also the marketing template, and a project made from it has a privacy
  * policy of its own to write. It sends no pageview.
@@ -19,6 +19,9 @@ import { Nav } from "../src/sections/Nav";
 type Theme = "light" | "dark";
 
 const CONTACT = "https://timurtek.com/contact";
+
+/** The feedback form is only in builds that have somewhere to send it, so what the page says about it is too. */
+const HAS_FEEDBACK = Boolean(import.meta.env.VITE_FEEDBACK_ENDPOINT);
 
 /** The same theme handling as the other pages. */
 function useTheme(): [Theme, () => void] {
@@ -88,6 +91,25 @@ function Privacy() {
                 <strong>Saying no.</strong> If your browser sends Do Not Track, neither is sent. Global Privacy Control turns off the usage counts.
               </p>
 
+              {HAS_FEEDBACK && (
+                <>
+                  <h2 id="feedback-form">Sending feedback</h2>
+                  <p>
+                    The form at the foot of each page sends us your message, the page you sent it from and, if you give one, your email address. Nothing is sent until you
+                    press Send feedback. Like any web request, it also carries your IP address and browser.
+                  </p>
+                  <p>
+                    <strong>Your email address is optional, and we use it only to reply to that message.</strong> It is stored apart from the message, and it never goes to
+                    PostHog, Discord or an AI tool. Please leave it out of the message itself.
+                  </p>
+                  <p>
+                    Your message goes to a system we run ourselves. A notice with its text is posted to our Discord, and we may use an AI tool, Anthropic&rsquo;s Claude, to
+                    help us act on it and draft a reply. A person sends every reply. PostHog can count that a message was sent, and nothing about what it said.
+                  </p>
+                  <p>We keep messages and email addresses until you ask us to delete them, or until we no longer need them.</p>
+                </>
+              )}
+
               <h2>What your browser stores</h2>
               <p>One setting: whether you chose the light or the dark theme. It stays in your browser and is not sent to us.</p>
 
@@ -126,7 +148,7 @@ function Privacy() {
               <h2>Questions and deletion</h2>
               <p>
                 <Out href={CONTACT}>Get in touch through timurtek.com</Out> to ask what we hold or to have it deleted. Site visits carry no id, so we usually cannot tell
-                which are yours. For counts from the tools, run <code>zengin telemetry</code> first: it shows where your id is stored. Send us that id before you turn
+                which are yours. {HAS_FEEDBACK && "For a feedback message, tell us roughly when you sent it and what it said. "}For counts from the tools, run <code>zengin telemetry</code> first: it shows where your id is stored. Send us that id before you turn
                 telemetry off.
               </p>
 
