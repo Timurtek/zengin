@@ -8,7 +8,7 @@ concurrency: release-${{ github.ref }}
 permissions:
   contents: write        # the action commits version bumps and creates the release PR
   pull-requests: write
-  id-token: write        # npm provenance
+  id-token: write        # npm trusted publishing: the job proves who it is, no token is stored
 
 jobs:
   release:
@@ -22,7 +22,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://registry.npmjs.org
+          # No registry-url: with it, setup-node writes an .npmrc holding a token, a placeholder when there is none.
+      # Trusted publishing needs npm 11.5.1, and Node 22 ships npm 10. pnpm publish hands the upload to this npm.
+      - run: npm install --global npm@^11.15.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
         env:
@@ -34,8 +36,9 @@ jobs:
       # With none pending (that PR was just merged): publishes whatever is unpublished.
       # v2 for Changesets CLI v3. v1 found what was published by reading the "New tag:" lines the v3 CLI no
       # longer prints, so it saw nothing published and pushed no tags and created no GitHub releases (npm still
-      # got the packages: the CLI publishes those). v2 reads the CLI's output file instead. npm auth is the
-      # .npmrc setup-node writes for registry-url, read with NODE_AUTH_TOKEN; v2 no longer writes one from NPM_TOKEN.
+      # got the packages: the CLI publishes those). v2 reads the CLI's output file instead.
+      # npm auth is trusted publishing: each package names this repository and release.yml on npmjs.com, so renaming
+      # this file breaks publishing. Provenance comes with it. A package new to npm needs its first publish by hand.
       - name: version or publish
         uses: changesets/action@v2
         with:
@@ -45,9 +48,5 @@ jobs:
           pr-title: "Version packages"
           github-token: ${{ secrets.GITHUB_TOKEN }}
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # `pnpm release` builds again before publishing, so the key is needed here too.
           ZENGIN_POSTHOG_KEY: ${{ secrets.ZENGIN_POSTHOG_KEY }}
-          # Provenance needs a public source repository, which this is since 2026-09-13: npm records
-          # the workflow and commit each package was built from, and shows it on the package page.
-          NPM_CONFIG_PROVENANCE: "true"
