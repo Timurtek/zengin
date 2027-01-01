@@ -95,7 +95,7 @@ pnpm version-packages   # what the release PR does, locally, if you ever need to
 pnpm release            # what merging the release PR does
 ```
 
-Publishing needs an `NPM_TOKEN` repository secret with publish rights on the `@zenginui` scope.
+Publishing uses npm trusted publishing: each package on npmjs.com names this repository and `release.yml` as its publisher, so no npm token is stored. A new package needs its first publish by hand, then its own publisher entry.
 
 ## Design documents
 
