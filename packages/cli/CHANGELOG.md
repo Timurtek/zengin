@@ -1,5 +1,37 @@
 # @zenginui/cli
 
+## 0.12.0
+
+### Minor Changes
+
+- [#37](https://github.com/Timurtek/zengin/pull/37) [`98c6aff`](https://github.com/Timurtek/zengin/commit/98c6afff19b4c968cb93ffa3ea514ebfc49e6434) Thanks [@Timurtek](https://github.com/Timurtek)! - `zengin audit <repo> --out <dir>` runs the Design System Drift Audit on a repository whose definitions were derived in prework. Findings are grouped by cause (one rule and one found value is one decision), ranked by severity times the number of files, and each gets a proposed class (true drift, needs a decision, intentional exception, false positive) with its `file:line` evidence and the reason. The first 150 in rank order are queued for hand review (`--cap`), the rest are summarised; every finding is written `confirmed: false`, since only a reviewer confirms a class. It writes `findings.json`, `run.json`, and a report draft as `report.md` and `report.pdf`, all to `--out` and nowhere else; the repository is only read.
+
+- [#43](https://github.com/Timurtek/zengin/pull/43) [`4ec0102`](https://github.com/Timurtek/zengin/commit/4ec0102b7b0449dfcec91f010c63efd2ab67bd27) Thanks [@Timurtek](https://github.com/Timurtek)! - `zengin init --from package` reads design systems as real monorepos ship them, and `zengin check` resolves Tailwind 3 projects. Found in preflights on Comp, Sim and Dub, where all three needed hand preparation and Dub got no class resolution at all:
+  
+  - **Barrels and TypeScript source.** The package's types entry is followed through `export *` and `export { } from` re-exports and the files they import. A declaration entry yields every declaration file's components; a source entry (`"types": "./src/index.ts"`, the shape of an internal package consumed through `transpilePackages`) is read as source, including `const Button = forwardRef(...)` exported by `export { Button }`. Package components read from source get the same `replaces` and variant `owns` as from declarations. Comp's design system goes from 0 components to 351, Sim's to 309, with no build step.
+  - **Tokens outside the package.** When the package's stylesheets define no tokens (or it ships none), the adapter looks in the project's `:root` stylesheets, in stylesheets the project imports by relative path (`@import "../../../packages/tailwind-config/themes.css"`), and in the package's own dependencies. `--tokens <css>` names them outright.
+  - **RGB channel triples are colors.** `--bg-default: 255 255 255`, used as `rgb(var(--bg-default) / <alpha-value>)`, is a color token, and fixes refer to it as `rgb(var(--bg-default))`: tokens can carry `$extensions.zengin.reference` for any variable that is not referred to as `var(--x)`.
+  - **Tailwind 3.** `tailwindcss` is loaded from the project first, then from beside the engine, so `npx` and global installs check against the project's own version. A Tailwind 3 project resolves classes through its `tailwind.config` (loaded as Tailwind's build loads it, `classes.config` to name another) and Tailwind 3's own rule generator.
+  - **The palette, when the system uses it.** When the package's own code styles with ten or more Tailwind palette classes, the adapter writes `color-literal: allow: palette` and says so; under `allow: palette` a palette step passes in Tailwind 3 too, where it compiles to a literal.
+
+- [#45](https://github.com/Timurtek/zengin/pull/45) [`102076b`](https://github.com/Timurtek/zengin/commit/102076b602fcc53d71afdb59423490e6128ed756) Thanks [@Timurtek](https://github.com/Timurtek)! - The last of the preflight fixes:
+  
+  - **Scope from the project.** `init --from package` derives `scope.include` from what the project already tells its tools: `tsconfig.json`'s `include` (comments, trailing commas and `"./*"` path globs are fine), Tailwind 3's `content` and Tailwind 4's `@source`, inside the project. Anything that covers the whole project scopes the whole project, minus build output, tests and stories; otherwise the folders they name plus the usual ones. Dub's `ui/` and Sim's `ee/` and `hooks/` no longer need adding by hand. The report says where the scope came from.
+  - **Help per command, and a version.** `zengin init --help` (or `zengin help init`) prints init's usage and options instead of the whole help; `zengin --version` prints the version.
+  - **Docs.** "An existing project" says to run `npx -p @zenginui/cli zengin` before the CLI is a dependency (the npm name `zengin` is not this tool), and what `init --from package` now reads. "Suppressions" covers the expected answer to a fair `component-substitution` on documented presentational reuse. The config reference covers `classes.config` and which Tailwind the engine loads.
+
+### Patch Changes
+
+- [#48](https://github.com/Timurtek/zengin/pull/48) [`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3) Thanks [@Timurtek](https://github.com/Timurtek)! - The MIT license text ships with the package. Every package already declared MIT; none carried the file.
+- Updated dependencies [[`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3), [`4ec0102`](https://github.com/Timurtek/zengin/commit/4ec0102b7b0449dfcec91f010c63efd2ab67bd27), [`fcf4995`](https://github.com/Timurtek/zengin/commit/fcf49951e71e4963074b4f2ee4cf56b92e9ef076), [`102076b`](https://github.com/Timurtek/zengin/commit/102076b602fcc53d71afdb59423490e6128ed756), [`3e80d76`](https://github.com/Timurtek/zengin/commit/3e80d7608a567478870ebe8ebde801812f946b1f)]:
+  - @zenginui/adapter-css@0.7.0
+  - @zenginui/adapter-shadcn@0.1.8
+  - @zenginui/engine@0.9.0
+  - @zenginui/figma@0.3.3
+  - @zenginui/mock@0.1.1
+  - @zenginui/registry@0.5.5
+  - @zenginui/rollup@0.1.8
+
 ## 0.11.0
 
 ### Minor Changes

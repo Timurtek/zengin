@@ -1,5 +1,44 @@
 # @zenginui/adapter-css
 
+## 0.7.0
+
+### Minor Changes
+
+- [#43](https://github.com/Timurtek/zengin/pull/43) [`4ec0102`](https://github.com/Timurtek/zengin/commit/4ec0102b7b0449dfcec91f010c63efd2ab67bd27) Thanks [@Timurtek](https://github.com/Timurtek)! - `zengin init --from package` reads design systems as real monorepos ship them, and `zengin check` resolves Tailwind 3 projects. Found in preflights on Comp, Sim and Dub, where all three needed hand preparation and Dub got no class resolution at all:
+  
+  - **Barrels and TypeScript source.** The package's types entry is followed through `export *` and `export { } from` re-exports and the files they import. A declaration entry yields every declaration file's components; a source entry (`"types": "./src/index.ts"`, the shape of an internal package consumed through `transpilePackages`) is read as source, including `const Button = forwardRef(...)` exported by `export { Button }`. Package components read from source get the same `replaces` and variant `owns` as from declarations. Comp's design system goes from 0 components to 351, Sim's to 309, with no build step.
+  - **Tokens outside the package.** When the package's stylesheets define no tokens (or it ships none), the adapter looks in the project's `:root` stylesheets, in stylesheets the project imports by relative path (`@import "../../../packages/tailwind-config/themes.css"`), and in the package's own dependencies. `--tokens <css>` names them outright.
+  - **RGB channel triples are colors.** `--bg-default: 255 255 255`, used as `rgb(var(--bg-default) / <alpha-value>)`, is a color token, and fixes refer to it as `rgb(var(--bg-default))`: tokens can carry `$extensions.zengin.reference` for any variable that is not referred to as `var(--x)`.
+  - **Tailwind 3.** `tailwindcss` is loaded from the project first, then from beside the engine, so `npx` and global installs check against the project's own version. A Tailwind 3 project resolves classes through its `tailwind.config` (loaded as Tailwind's build loads it, `classes.config` to name another) and Tailwind 3's own rule generator.
+  - **The palette, when the system uses it.** When the package's own code styles with ten or more Tailwind palette classes, the adapter writes `color-literal: allow: palette` and says so; under `allow: palette` a palette step passes in Tailwind 3 too, where it compiles to a literal.
+
+- [#44](https://github.com/Timurtek/zengin/pull/44) [`fcf4995`](https://github.com/Timurtek/zengin/commit/fcf49951e71e4963074b4f2ee4cf56b92e9ef076) Thanks [@Timurtek](https://github.com/Timurtek)! - Manifests say what a component's types say, found in preflights on Comp, Dub and Sim, where most remaining `unknown-prop` hits were reader gaps:
+  
+  - **`Omit<…, "className">` is on record.** A component whose props type omits a prop (and does not declare it again) carries it in the manifest's new `omits`. `unknown-prop` reports passing it, even on a component with passthrough types ("Button does not take className: its props type omits it"), and `classname-policy` leaves that component's className to it. `ref` and `key` never count: `forwardRef` gives `ref` back.
+  - **React's helpers are React's** whether React is `import * as React`, a default import, or the global namespace, so `React.ButtonHTMLAttributes` no longer turns `unknown-prop` off as a passthrough type.
+  - **Unions, polymorphic and other components' props.** A union of props shapes contributes every member's props, and a key in several members merges its values (`{ type: "input" } | { type: "custom" }`). `ComponentProps<typeof motion.div>` and a polymorphic `ComponentPropsWithoutRef<T>` are passthrough instead of a guessed `div`. A component typed `import("react").ForwardRefExoticComponent<…>` is recognised. Boolean cva variants are boolean props.
+  - **A copy of a workspace package is named.** When `node_modules/<pkg>` is a separate copy of a package whose source is in the same workspace, `init --from package` warns that props added since read as unknown.
+
+- [#45](https://github.com/Timurtek/zengin/pull/45) [`102076b`](https://github.com/Timurtek/zengin/commit/102076b602fcc53d71afdb59423490e6128ed756) Thanks [@Timurtek](https://github.com/Timurtek)! - The last of the preflight fixes:
+  
+  - **Scope from the project.** `init --from package` derives `scope.include` from what the project already tells its tools: `tsconfig.json`'s `include` (comments, trailing commas and `"./*"` path globs are fine), Tailwind 3's `content` and Tailwind 4's `@source`, inside the project. Anything that covers the whole project scopes the whole project, minus build output, tests and stories; otherwise the folders they name plus the usual ones. Dub's `ui/` and Sim's `ee/` and `hooks/` no longer need adding by hand. The report says where the scope came from.
+  - **Help per command, and a version.** `zengin init --help` (or `zengin help init`) prints init's usage and options instead of the whole help; `zengin --version` prints the version.
+  - **Docs.** "An existing project" says to run `npx -p @zenginui/cli zengin` before the CLI is a dependency (the npm name `zengin` is not this tool), and what `init --from package` now reads. "Suppressions" covers the expected answer to a fair `component-substitution` on documented presentational reuse. The config reference covers `classes.config` and which Tailwind the engine loads.
+
+- [#42](https://github.com/Timurtek/zengin/pull/42) [`3e80d76`](https://github.com/Timurtek/zengin/commit/3e80d7608a567478870ebe8ebde801812f946b1f) Thanks [@Timurtek](https://github.com/Timurtek)! - Fixes from preflights on three real Tailwind design systems (Comp, Sim, Dub), where most of a first run was false positives:
+  
+  - **`@theme` blocks are read.** The engine compiles the `@theme` and `@theme inline` blocks of the stylesheets in `classes.css` along with the tokens, so `text-muted-foreground` (from `--color-muted-foreground: var(--muted-foreground)`) is a utility again instead of "no token matches", and a variable the project's `@theme` redefines (`--radius-md`) no longer counts as Tailwind's default. `zengin init --from package` lists the design system's and the project's `@theme` stylesheets in `classes.css`, and reads literal `@theme` values as tokens.
+  - **Tailwind's scales are extended, not replaced.** A handful of length variables is not a whole scale, and Tailwind 4's `@theme` extends unless a namespace is reset. The adapter marks spacing, type sizes and radii `extendsDefault` (as adapter-shadcn does for radii) unless the stylesheet resets `--spacing-*`, `--text-*` or `--radius-*`, and `spacing-literal` now honours `extendsDefault` for Tailwind's default steps, as `token-reference` already did.
+  - **`--text-*` holds colors and sizes.** A color token named `--text-muted` no longer goes into the compiled `@theme`, where Tailwind read it as a font size. Breakpoints and other Tailwind lengths are no longer classified as spacing.
+  - **cva constants named `<name>Variants`.** The adapter reads the function type tsc emits for a cva constant and links `buttonVariants` to `Button` by name, and reads `cva()`/`tv()` calls in source, so `variant` and `size` reach the manifest.
+  - **`component-substitution` wants a box.** A raw element styled only with the component's text color and font is a link-like control, not a stand-in: at least one of background, border or padding is now required.
+
+### Patch Changes
+
+- [#48](https://github.com/Timurtek/zengin/pull/48) [`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3) Thanks [@Timurtek](https://github.com/Timurtek)! - The MIT license text ships with the package. Every package already declared MIT; none carried the file.
+- Updated dependencies [[`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3), [`4ec0102`](https://github.com/Timurtek/zengin/commit/4ec0102b7b0449dfcec91f010c63efd2ab67bd27), [`fcf4995`](https://github.com/Timurtek/zengin/commit/fcf49951e71e4963074b4f2ee4cf56b92e9ef076), [`3e80d76`](https://github.com/Timurtek/zengin/commit/3e80d7608a567478870ebe8ebde801812f946b1f)]:
+  - @zenginui/engine@0.9.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zenginui/ui
 
+## 0.2.5
+
+### Patch Changes
+
+- [#48](https://github.com/Timurtek/zengin/pull/48) [`34f9c94`](https://github.com/Timurtek/zengin/commit/34f9c94c2d817bb2bf3c3cca0096d1cc2dc58ac3) Thanks [@Timurtek](https://github.com/Timurtek)! - The MIT license text ships with the package. Every package already declared MIT; none carried the file.
+
 ## 0.2.4
 
 ### Patch Changes
