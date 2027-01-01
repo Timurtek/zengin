@@ -10,6 +10,8 @@ export interface BarListItem {
   before?: number | null;
   /** The part of `value` that `before` can fairly be held against, when they cover different days. The bar and the change then use it. */
   now?: number | null;
+  /** False for a row that is not one name, such as "Other (6)": it stays plain when the others are buttons. */
+  selectable?: boolean;
 }
 
 export interface BarListProps extends Omit<HTMLAttributes<HTMLDivElement>, "children" | "onSelect"> {
@@ -24,7 +26,7 @@ export interface BarListProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   /** Makes each row a button, to filter the rest of the page by it. Called with null when the selected row is pressed again. */
   onSelect?: (name: string | null) => void;
   /** The selected row. */
-  selected?: string | null;
+  selected?: string | readonly string[] | null;
   "aria-label": string;
 }
 
@@ -35,6 +37,7 @@ export const BarList = forwardRef<HTMLDivElement, BarListProps>(function BarList
   const all = [0, ...items.flatMap((i) => [bar(i), i.before]).filter(isValue)];
   const [low, high] = [Math.min(...all), Math.max(...all)];
   const at = (v: number): number => ((v - low) / (high - low || 1)) * 100;
+  const picks: readonly string[] = typeof selected === "string" ? [selected] : (selected ?? []);
   const compares = items.some((i) => isValue(i.before));
   return (
     <div ref={ref} role="group" className={cx("z-chart", "z-barlist", className)} data-compares={compares || undefined} {...rest}>
@@ -62,7 +65,7 @@ export const BarList = forwardRef<HTMLDivElement, BarListProps>(function BarList
                         <path d={way === "flat" ? "M1 5h8" : way === "up" ? "M5 9V1.5M1.5 5 5 1.5 8.5 5" : "M5 1v7.5M1.5 5 5 8.5 8.5 5"} />
                       </svg>
                       {way !== "flat" && <span className="z-sr-only">{way} </span>}
-                      {Math.abs(change * 100).toFixed(1)}%
+                      {`${Math.abs(change * 100).toFixed(1)}%`}
                     </>
                   )}
                 </span>
@@ -74,9 +77,9 @@ export const BarList = forwardRef<HTMLDivElement, BarListProps>(function BarList
             </>
           );
           return (
-            <li key={item.name} data-dim={(selected !== null && selected !== item.name) || undefined}>
-              {onSelect ? (
-                <button type="button" className="z-barlist__row" aria-pressed={selected === item.name} onClick={() => onSelect(selected === item.name ? null : item.name)}>
+            <li key={item.name} data-dim={(picks.length > 0 && !picks.includes(item.name)) || undefined}>
+              {onSelect && item.selectable !== false ? (
+                <button type="button" className="z-barlist__row" aria-pressed={picks.includes(item.name)} onClick={() => onSelect(picks.length === 1 && picks[0] === item.name ? null : item.name)}>
                   {row}
                 </button>
               ) : (

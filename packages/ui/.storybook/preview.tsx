@@ -26,6 +26,8 @@ const surface = (theme: string, story: ReactNode) => (
  */
 const withTheme: Decorator = (Story, context) => {
   const theme = (context.globals["theme"] as string) || (context.parameters["theme"] as string | undefined) || "light";
+  // Menus and popovers open at the end of the page, outside the surface, so the page needs the theme as well.
+  document.body.dataset["theme"] = theme === "dark" ? "dark" : "light";
   if (theme !== "both") return surface(theme, <Story />);
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 30rem), 1fr))" }}>

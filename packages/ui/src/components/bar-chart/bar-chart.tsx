@@ -1,5 +1,5 @@
 import { forwardRef, useRef, useState, type HTMLAttributes } from "react";
-import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, formatOrMissing, formats, isValue, linePath, plotProps, readoutAbove, readoutLeft, segments, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, followed, formatOrMissing, formats, isValue, linePath, plotProps, readoutAbove, readoutLeft, segments, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 import { place, useGlide } from "../../internal/glide.js";
 import { mergeRefs } from "../../internal/refs.js";
@@ -23,6 +23,11 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   format?: ValueFormat;
   /** Formats values with a function, when no named `format` fits. */
   formatValue?: (value: number) => string;
+  /** When the bars are periods, the first day of each: lets them share a cursor with charts that take dates. */
+  dates?: string[];
+  /** Share one cursor between charts of the same period: give each the same `cursor` and `onCursorChange`. It is one of `dates`, or of `labels`. */
+  cursor?: string | null;
+  onCursorChange?: (at: string | null) => void;
   "aria-label": string;
 }
 
@@ -32,11 +37,15 @@ const MAX_BAR = 28;
 
 /** A bar chart for values by category: signups by plan, revenue by region. Hovering a group, or the arrow keys, shows its values. */
 export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarChart(
-  { series, labels, height = 240, stacked = false, joined = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, className, ...rest },
+  { series, labels, height = 240, stacked = false, joined = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, dates, cursor: shared, onCursorChange, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setOwn] = useState<number | null>(null);
+  const setHover = (i: number | null): void => {
+    setOwn(i);
+    if (i !== hover) onCursorChange?.(i === null ? null : ((dates ?? labels)?.[i] ?? null));
+  };
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const over = series.filter((s) => s.line);
   const sums = (sign: 1 | -1) => Array.from({ length: count }, (_, i) => series.reduce((n, s) => n + (!s.line && isValue(s.values[i]) && s.values[i]! * sign > 0 ? s.values[i]! : 0), 0));
@@ -56,7 +65,8 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const labelled = new Set(axisLabelIndexes(count, Math.floor(inner / Math.max(48, ...(labels ?? []).map((l) => l.length * 6.6 + 12)))));
   const baseline = yAt(frame, Math.max(min, 0), min, max);
 
-  const active = hover !== null && hover < count ? hover : null;
+  const own = hover !== null && hover < count ? hover : null;
+  const active = own ?? followed(shared, dates ?? labels, Boolean(dates));
   // The bars last looked at stay named while the panel fades out.
   const [last, setLast] = useState<number | null>(null);
   if (active !== null && active !== last) setLast(active);
@@ -137,7 +147,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         </svg>
       </div>
       {shown !== null && (
-        <div ref={panel} className="z-chart__readout" data-on={active !== null || undefined} data-above={readoutAbove(middle(shown), width) || undefined} aria-hidden="true">
+        <div ref={panel} className="z-chart__readout" data-on={own !== null || undefined} data-above={readoutAbove(middle(shown), width) || undefined} aria-hidden="true">
           {labels?.[shown] && <span className="z-chart__readout-label">{labels[shown]}</span>}
           {toned.map((s) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>

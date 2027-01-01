@@ -46,6 +46,15 @@ Plain JSON: column names and fixed choices, with no code, formulas or markup.
 
 `asOf` is the day the data was taken, which is not over yet, so it is left out of comparisons. A comparison covers only the days recorded in both periods.
 
+## A board
+
+```ts
+const state = { ...startState(spec), where: { product: ["Gift Box"] } };
+const { parts, filters, finding } = buildBoard(spec, table, state);
+```
+
+`buildBoard` works out every view for what a reader has chosen. Each view ignores the filter on its own column. `finding` is a title such as "Revenue is up 29.4%, mostly from Gift Box", made only from the sums. With no `views` in the spec it proposes some. `toQuery` and `fromQuery` keep the choices in a web address, and `toCsv` writes a view's numbers for a spreadsheet. `Board` in `@zenginui/ui` draws all of it.
+
 ## What it refuses
 
 Adding up prices, rates or ids; averaging a rate whose parts are known; adding balances over time; two currencies in one total; bars or fills that do not start at zero, or on a log scale; stacks and slices of things that do not add up; a line between names with no order. Each refusal has a `code`, a `path` into the spec and, where there is one, a `fix`.

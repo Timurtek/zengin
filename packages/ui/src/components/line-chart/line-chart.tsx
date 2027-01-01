@@ -1,5 +1,5 @@
 import { forwardRef, useId, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent } from "react";
-import { areaPath, axisLabelIndexes, bandPath, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, formatOrMissing, formats, indexBefore, isValue, lineAt, linePath, pile, plotProps, readoutAbove, readoutLeft, spread, timeTicks, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { areaPath, axisLabelIndexes, bandPath, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, followed, formatOrMissing, formats, indexBefore, isValue, lineAt, linePath, pile, plotProps, readoutAbove, readoutLeft, spread, timeTicks, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 import { place, useGlide } from "../../internal/glide.js";
 import { mergeRefs } from "../../internal/refs.js";
@@ -45,6 +45,9 @@ export interface LineChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
   format?: ValueFormat;
   /** Formats values on the axis and in the readout with a function, when no named `format` fits. */
   formatValue?: (value: number) => string;
+  /** Share one cursor between charts of the same period: give each the same `cursor` and `onCursorChange`. It is one of `dates`, or of `labels`. */
+  cursor?: string | null;
+  onCursorChange?: (at: string | null) => void;
   /** What the chart shows, for assistive tech. Required. */
   "aria-label": string;
 }
@@ -59,12 +62,16 @@ const ROLL_MAX = 120;
  * Hovering, or the arrow keys, shows every series' value at a point. Colors come from the tone and series tokens.
  */
 export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function LineChart(
-  { series, labels, dates, height = 240, area: filled = false, stacked = false, curve = "smooth", baseline: from = "auto", partial = false, notes, peak = false, endLabels = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, className, ...rest },
+  { series, labels, dates, height = 240, area: filled = false, stacked = false, curve = "smooth", baseline: from = "auto", partial = false, notes, peak = false, endLabels = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, cursor: shared, onCursorChange, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
   const id = useId();
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setOwn] = useState<number | null>(null);
+  const setHover = (i: number | null): void => {
+    setOwn(i);
+    if (i !== hover) onCursorChange?.(i === null ? null : ((dates ?? labels)?.[i] ?? null));
+  };
   // The point last looked at stays in place while the cursor fades out.
   const [last, setLast] = useState<number | null>(null);
   const cursor = useRef<SVGRectElement>(null);
@@ -149,7 +156,9 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const best = lead ? lead.values.slice(0, open).reduce<number>((n, v, i) => (isValue(v) && (n < 0 || v > lead.values[n]!) ? i : n), -1) : -1;
   const showPeak = peak && !stacked && best >= 0 && !placed.some((n) => Math.abs(x(n.i) - x(best)) < 64);
 
-  const active = hover !== null && hover < count ? hover : null;
+  const own = hover !== null && hover < count ? hover : null;
+  // Another chart's cursor shows here as a line and dots. Only the chart being read opens its panel.
+  const active = own ?? followed(shared, dates ?? labels, Boolean(dates));
   if (active !== null && active !== last) setLast(active);
   const shown = active ?? (last !== null && last < count ? last : null);
   const short = names?.map((n) => n.replace(/^\w{3}, /, ""));
@@ -375,7 +384,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
           </svg>
         </div>
         {shown !== null && (
-          <div ref={panel} className="z-chart__readout" data-on={on || undefined} data-above={readoutAbove(xs[shown]!, width) || undefined} aria-hidden="true">
+          <div ref={panel} className="z-chart__readout" data-on={own !== null || undefined} data-above={readoutAbove(xs[shown]!, width) || undefined} aria-hidden="true">
             {names?.[shown] && (
               <span className="z-chart__readout-label">
                 {names[shown]}

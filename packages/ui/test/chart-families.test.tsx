@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "../src/index.js";
-import { pile } from "../src/internal/chart.js";
+import { followed, pile } from "../src/internal/chart.js";
 
 describe("stacked areas", () => {
   const series = [{ name: "A", values: [1, null, 3, null] }, { name: "B", values: [10, 20, null, null] }];
@@ -71,4 +71,34 @@ it("draws a line over bars on the bars' own axis", () => {
   expect(container.querySelectorAll(".z-chart__bar")).toHaveLength(2);
   expect(container.querySelectorAll(".z-chart__over .z-chart__line")).toHaveLength(1);
   expect(container.querySelector("svg")).toHaveTextContent("100");
+});
+
+describe("a shared cursor", () => {
+  const days = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+  const on = (c: HTMLElement) => [c.querySelector(".z-chart__cursor")?.hasAttribute("data-on") ?? false, c.querySelector(".z-chart__readout")?.hasAttribute("data-on") ?? false];
+  it("tells the others the day, and shows theirs without opening a panel", () => {
+    const moved = vi.fn();
+    const draw = (cursor: string | null) => <LineChart aria-label="x" dates={days} series={[{ name: "A", values: [1, 2, 3, 4] }]} cursor={cursor} onCursorChange={moved} />;
+    const { container, rerender } = render(draw(null));
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Home" });
+    expect(moved).toHaveBeenLastCalledWith("2026-12-01");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(moved).toHaveBeenLastCalledWith(null);
+    rerender(draw("2026-12-03"));
+    expect(on(container)).toEqual([true, false]);
+    rerender(draw("2027-02-01"));
+    expect(on(container)).toEqual([false, false]);
+  });
+  it("finds the week a day is in, and no week for a day outside them", () => {
+    const weeks = ["2026-11-30", "2026-12-07", "2026-12-14"];
+    expect(["2026-12-09", "2026-12-20", "2026-12-21", "2026-11-29"].map((d) => followed(d, weeks, true))).toEqual([1, 2, null, null]);
+  });
+});
+
+it("filters by a part of a donut, but not by what was folded together", () => {
+  const pick = vi.fn();
+  render(<DonutChart aria-label="Sales" parts={[{ name: "Web", value: 75 }, { name: "Other (3)", value: 25, selectable: false }]} onSelect={pick} selected="Web" />);
+  expect(screen.queryByRole("button", { name: /Other/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Web/, pressed: true }));
+  expect(pick).toHaveBeenCalledWith(null);
 });

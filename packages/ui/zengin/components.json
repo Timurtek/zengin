@@ -1586,6 +1586,12 @@
       "stacked": {
         "type": "boolean",
         "default": false
+      },
+      "cursor": {
+        "type": "string"
+      },
+      "onCursorChange": {
+        "type": "function"
       }
     },
     "className": {
@@ -1665,6 +1671,15 @@
       "joined": {
         "type": "boolean",
         "default": false
+      },
+      "dates": {
+        "type": "unknown"
+      },
+      "cursor": {
+        "type": "string"
+      },
+      "onCursorChange": {
+        "type": "function"
       }
     },
     "className": {
@@ -2800,7 +2815,7 @@
         "type": "function"
       },
       "selected": {
-        "type": "string"
+        "type": "unknown"
       },
       "aria-label": {
         "type": "string"
@@ -2861,6 +2876,12 @@
       },
       "aria-label": {
         "type": "string"
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "unknown"
       }
     },
     "className": {
@@ -2942,6 +2963,77 @@
     "replaces": [
       "recharts#ScatterChart",
       "@tremor/react#ScatterChart"
+    ]
+  },
+  {
+    "name": "Board",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "Board"
+    },
+    "extends": "div",
+    "props": {
+      "title": {
+        "type": "node"
+      },
+      "eyebrow": {
+        "type": "node"
+      },
+      "data": {
+        "type": "node"
+      },
+      "spec": {
+        "type": "node"
+      },
+      "status": {
+        "type": "enum",
+        "values": [
+          "ready",
+          "loading",
+          "error"
+        ],
+        "default": "ready"
+      },
+      "updatedAt": {
+        "type": "node"
+      },
+      "onRetry": {
+        "type": "function"
+      },
+      "source": {
+        "type": "string"
+      },
+      "lowerIsBetter": {
+        "type": "node"
+      },
+      "saveInUrl": {
+        "type": "boolean",
+        "default": false
+      },
+      "onStateChange": {
+        "type": "function"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
     ]
   }
 ]

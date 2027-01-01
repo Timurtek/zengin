@@ -3,6 +3,7 @@ import { compute, type ChartData } from "./compute.js";
 import { checkShape, resolveView, type BoardSpec, type Chart, type Resolved, type ViewSpec } from "./spec.js";
 import type { Problem, Table } from "./types.js";
 
+export { buildBoard, fromQuery, isBoardParam, proposeViews, settle, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardState } from "./board.js";
 export { recommend, type Suggestion } from "./choose.js";
 export { compute, type Change, type ChartData, type Series } from "./compute.js";
 export { parseCsv } from "./csv.js";

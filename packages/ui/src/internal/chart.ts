@@ -78,6 +78,16 @@ export function nextIndex(key: string, current: number | null, count: number): n
  * Keyboard access to the plot: one tab stop, arrows, Home and End move the cursor, Escape clears it. A slider is
  * the role whose value a screen reader reads aloud on every move, which is what stepping through points needs.
  */
+/** The point a shared cursor falls on. A day inside a week lands on that week; a day the chart does not cover lands nowhere. */
+export function followed(cursor: string | null | undefined, keys: readonly string[] | undefined, isDates: boolean): number | null {
+  if (!cursor || !keys?.length) return null;
+  const same = keys.indexOf(cursor);
+  if (same >= 0 || !isDates || cursor < keys[0]!) return same >= 0 ? same : null;
+  const at = keys.filter((k) => k <= cursor).length - 1;
+  const steps = keys.slice(1).map((k, i) => dayTime(k) - dayTime(keys[i]!)).sort((a, b) => a - b);
+  return dayTime(cursor) - dayTime(keys[at]!) < (steps[Math.floor(steps.length / 2)] ?? 0) ? at : null;
+}
+
 export function plotProps(opts: {
   label: string;
   series: Series[];
@@ -136,6 +146,9 @@ export function ChartTable({ caption, series, labels, count, format, visible }: 
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/** Sent to the window when a layout has just changed and the charts cannot wait for the browser to tell them, as before printing. */
+export const REMEASURE = "z-chart-measure";
+
 /**
  * The rendered width of an element, kept current as it resizes, so charts draw at real pixels. Until it can be
  * measured (on a server, in a hidden tab) it is `initial`, so a chart is in the HTML before any script runs.
@@ -150,10 +163,13 @@ export function useWidth<T extends HTMLElement>(initial = 640): [RefObject<T | n
       if (el.clientWidth > 0) setWidth(el.clientWidth);
     };
     update();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    window.addEventListener(REMEASURE, update);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(el);
+    return () => {
+      window.removeEventListener(REMEASURE, update);
+      ro?.disconnect();
+    };
   }, []);
   return [ref, width];
 }

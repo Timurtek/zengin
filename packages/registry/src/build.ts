@@ -24,6 +24,7 @@ export function buildRegistry(opts: { root: string; version?: string }): Registr
     icons: "The icon vocabulary: one component per name, drawn by Zengin UI until zengin icons <set> points the names at a react-icons set.",
     chart: "Scales, paths and the width hook the chart components share.",
     glide: "The spring that moves a chart's cursor and panel, outside React.",
+    picture: "Redraws part of a page as an SVG or PNG file.",
     refs: "Joins two refs to one element.",
     markdown: "The markdown subset models produce, parsed into blocks for the Markdown component.",
   };
@@ -77,6 +78,8 @@ export function buildRegistry(opts: { root: string; version?: string }): Registr
       if (!v) throw new Error(`packages/ui/package.json has no version for ${pkg}, used by ${dir}`);
       dependencies[pkg] = v;
     }
+    // Its version comes from the package beside it: here the two are linked, not installed.
+    if (/from\s+"@zenginui\/data"/.test(tsx)) dependencies["@zenginui/data"] = `^${(JSON.parse(read(join(opts.root, "packages", "data", "package.json"))) as { version: string }).version}`;
     const registryDependencies = ["foundation"];
     for (const m of tsx.matchAll(/from\s+"\.\.\/\.\.\/internal\/([\w-]+)\.js"/g)) registryDependencies.push(`lib-${m[1]!}`);
     for (const m of tsx.matchAll(/from\s+"\.\.\/([\w-]+)\/[\w-]+\.js"/g)) registryDependencies.push(m[1]!);
