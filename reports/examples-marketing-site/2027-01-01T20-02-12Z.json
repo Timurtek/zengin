@@ -1,0 +1,99 @@
+{
+  "schema": "zengin-report/1",
+  "generatedAt": "2027-01-01T20:02:12.131Z",
+  "repo": {
+    "name": "examples/marketing-site",
+    "ref": "main",
+    "commit": "b788ef8aca3f1a25cd2b7c6dd71167d877d3e399"
+  },
+  "system": {
+    "package": "@zenginui/ui",
+    "version": "0.2.5"
+  },
+  "filesChecked": 34,
+  "summary": {
+    "total": 0,
+    "bySeverity": {
+      "error": 0,
+      "warn": 0,
+      "info": 0
+    },
+    "byRule": {},
+    "byFile": {}
+  },
+  "violations": [],
+  "inventory": {
+    "files": 34,
+    "consumerFiles": 33,
+    "ownedFiles": 0,
+    "suppressions": 0,
+    "suppressionsWithoutReason": 0,
+    "components": {
+      "Tooltip": {
+        "uses": 3,
+        "files": 3
+      },
+      "Badge": {
+        "uses": 13,
+        "files": 6
+      },
+      "Button": {
+        "uses": 23,
+        "files": 10
+      },
+      "CodeBlock": {
+        "uses": 1,
+        "files": 1
+      },
+      "Icon": {
+        "uses": 13,
+        "files": 7
+      },
+      "TextArea": {
+        "uses": 1,
+        "files": 1
+      },
+      "TextField": {
+        "uses": 2,
+        "files": 2
+      },
+      "Select": {
+        "uses": 9,
+        "files": 1
+      },
+      "Skeleton": {
+        "uses": 3,
+        "files": 1
+      },
+      "Sheet": {
+        "uses": 5,
+        "files": 1
+      },
+      "Separator": {
+        "uses": 1,
+        "files": 1
+      },
+      "Table": {
+        "uses": 20,
+        "files": 2
+      },
+      "Tabs": {
+        "uses": 4,
+        "files": 1
+      },
+      "Card": {
+        "uses": 1,
+        "files": 1
+      },
+      "Checkbox": {
+        "uses": 1,
+        "files": 1
+      }
+    },
+    "uncontracted": [
+      "Icon"
+    ]
+  },
+  "suppressions": [],
+  "owned": []
+}
