@@ -45,8 +45,9 @@ export default defineConfig({
   server: { port: 5174, strictPort: true },
   // The commit Vercel built, so a reported error names the release it happened in.
   define: { "import.meta.env.VITE_RELEASE": JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? "local") },
-  // Two entries, two URLs. /why/ is its own page so it can carry its own title, description and canonical;
+  // Each page is its own entry at its own URL. /why/ is its own page so it can carry its own title, description and canonical;
   // an anchor on the home page cannot, and the argument is the half a search or a shared link lands on.
+  // /privacy/ is the site's own, kept in site/ so the marketing template does not carry it.
   // 404.html is what the host serves for an address it has no file for.
-  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), why: resolve(__dirname, "why/index.html"), notFound: resolve(__dirname, "404.html") } } },
+  build: { rollupOptions: { input: { main: resolve(__dirname, "index.html"), why: resolve(__dirname, "why/index.html"), privacy: resolve(__dirname, "privacy/index.html"), notFound: resolve(__dirname, "404.html") } } },
 });

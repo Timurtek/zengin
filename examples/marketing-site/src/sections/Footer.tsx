@@ -11,6 +11,7 @@ export function Footer() {
         <span className="footer__links">
           <a href={REPO} target="_blank" rel="noreferrer">github.com/Timurtek/zengin</a>
           <a href={NPM} target="_blank" rel="noreferrer">npmjs.com/org/zenginui</a>
+          <a href="/privacy/">Privacy</a>
         </span>
       </div>
     </footer>
