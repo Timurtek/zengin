@@ -35,7 +35,7 @@ suppress, note?
 
 | Rule | It fires when | Satisfy it by |
 | --- | --- | --- |
-| `color-literal` | A hex, rgb, oklch or named color appears in a class, inline style or CSS. A palette utility like `bg-red-500` in `semantic` mode. **A literal equal to the token's value is still a violation**: it will not follow the theme. | Reference the token: `bg-primary`, `var(--color-primary)`. |
+| `color-literal` | A hex, rgb, oklch or named color appears in a class, inline style, CSS, or a prop that paints: `stroke` on a chart, a `COLORS` array, a chart `config`. A palette utility like `bg-red-500` in `semantic` mode. **A literal equal to the token's value is still a violation**: it will not follow the theme. | Reference the token: `bg-primary`, `var(--color-primary)`. |
 | `spacing-literal` | Margin, padding, gap or inset uses a length not on the spacing scale, or a default-scale utility that resolves off it. | Use the nearest scale step the note lists, or ask whether the design needs an off-scale value. |
 | `token-reference` | A class or `var()` names a token that does not exist. | Use the token the fix suggests, or look it up with `zengin_describe_system`. |
 | `unknown-prop` | A system component gets a prop its manifest does not declare. DOM, `aria-*`, `data-*` and `on*` props pass through. | Use the declared prop, often a typo away. |

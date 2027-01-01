@@ -1,4 +1,5 @@
-/* Foundation for the chart components: one drawing style, colors from the tone tokens. */
+/* Foundation for the chart components: one drawing style, colors from the tone tokens, and from the series
+   tokens for series that mean nothing but themselves. */
 
 .z-chart {
   position: relative;
@@ -20,7 +21,7 @@
 }
 
 .z-chart__tick {
-  fill: var(--color-text-subtle);
+  fill: var(--color-text-muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -56,15 +57,63 @@
 [data-tone="warning"] > .z-chart__line, [data-tone="warning"] > .z-chart__bar, circle[data-tone="warning"] { stroke: var(--color-warning); }
 [data-tone="danger"] > .z-chart__line, [data-tone="danger"] > .z-chart__bar, circle[data-tone="danger"] { stroke: var(--color-danger); }
 [data-tone="neutral"] > .z-chart__line, [data-tone="neutral"] > .z-chart__bar, circle[data-tone="neutral"] { stroke: var(--color-neutral); }
+[data-tone="series-2"] > .z-chart__line, [data-tone="series-2"] > .z-chart__bar, circle[data-tone="series-2"] { stroke: var(--color-series-2); }
+[data-tone="series-3"] > .z-chart__line, [data-tone="series-3"] > .z-chart__bar, circle[data-tone="series-3"] { stroke: var(--color-series-3); }
+[data-tone="series-4"] > .z-chart__line, [data-tone="series-4"] > .z-chart__bar, circle[data-tone="series-4"] { stroke: var(--color-series-4); }
+[data-tone="series-5"] > .z-chart__line, [data-tone="series-5"] > .z-chart__bar, circle[data-tone="series-5"] { stroke: var(--color-series-5); }
 
 [data-tone="primary"] > .z-chart__area, [data-tone="primary"] > .z-chart__bar, circle[data-tone="primary"], [data-tone="primary"] > .z-chart__swatch { fill: var(--color-primary); background-color: var(--color-primary); }
 [data-tone="success"] > .z-chart__area, [data-tone="success"] > .z-chart__bar, circle[data-tone="success"], [data-tone="success"] > .z-chart__swatch { fill: var(--color-success); background-color: var(--color-success); }
 [data-tone="warning"] > .z-chart__area, [data-tone="warning"] > .z-chart__bar, circle[data-tone="warning"], [data-tone="warning"] > .z-chart__swatch { fill: var(--color-warning); background-color: var(--color-warning); }
 [data-tone="danger"] > .z-chart__area, [data-tone="danger"] > .z-chart__bar, circle[data-tone="danger"], [data-tone="danger"] > .z-chart__swatch { fill: var(--color-danger); background-color: var(--color-danger); }
 [data-tone="neutral"] > .z-chart__area, [data-tone="neutral"] > .z-chart__bar, circle[data-tone="neutral"], [data-tone="neutral"] > .z-chart__swatch { fill: var(--color-neutral); background-color: var(--color-neutral); }
+[data-tone="series-2"] > .z-chart__area, [data-tone="series-2"] > .z-chart__bar, circle[data-tone="series-2"], [data-tone="series-2"] > .z-chart__swatch { fill: var(--color-series-2); background-color: var(--color-series-2); }
+[data-tone="series-3"] > .z-chart__area, [data-tone="series-3"] > .z-chart__bar, circle[data-tone="series-3"], [data-tone="series-3"] > .z-chart__swatch { fill: var(--color-series-3); background-color: var(--color-series-3); }
+[data-tone="series-4"] > .z-chart__area, [data-tone="series-4"] > .z-chart__bar, circle[data-tone="series-4"], [data-tone="series-4"] > .z-chart__swatch { fill: var(--color-series-4); background-color: var(--color-series-4); }
+[data-tone="series-5"] > .z-chart__area, [data-tone="series-5"] > .z-chart__bar, circle[data-tone="series-5"], [data-tone="series-5"] > .z-chart__swatch { fill: var(--color-series-5); background-color: var(--color-series-5); }
 
 .z-chart__bar {
   stroke: none;
+}
+
+/* The plot is one tab stop; the arrow keys move the cursor through its points. */
+.z-chart__plot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* The values behind the drawing, when `showTable` puts them on screen. */
+.z-chart__table {
+  max-height: 20rem;
+  margin-top: var(--spacing-3);
+  overflow: auto;
+}
+
+.z-chart__table:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.z-chart__table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.z-chart__table :is(th, td) {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: right;
+}
+
+.z-chart__table th {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-medium);
+}
+
+.z-chart__table tbody th {
+  text-align: left;
 }
 
 /* The hover readout: a small panel beside the cursor. */

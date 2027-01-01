@@ -77,6 +77,7 @@ Node 20 or newer, React 18 or 19. Vite is the default; pass \`--framework next\`
 | \`src/theme/brand.css\` | The brand, as token overrides. The only file where a literal is allowed. |
 | \`zengin.config.yaml\` | How strictly the definitions apply. |
 | \`.mcp.json\` | The MCP server, so an agent can check its own work. |
+| \`AGENTS.md\`, \`CLAUDE.md\` | What an agent reads first: the components, the tokens and the check, generated from \`zengin/\`. |
 | \`stories/\` | Storybook, with a theme toolbar. |
 
 The generator runs the engine on the result before it returns. A fresh project reports zero violations.
@@ -284,7 +285,7 @@ Seven rule kinds in three families. Each one answers a different way of leaving 
 
 ## Foundation: the tokens
 
-**\`color-literal\`** finds a color literal where a token reference is required, in a class, an inline style or CSS. Hex, \`rgb()\`, \`oklch()\` and named colors all count. A literal that happens to equal a token's value is still a violation, because it will not follow a theme change. That is the whole point of the rule, and it is the one people argue with until the first rebrand.
+**\`color-literal\`** finds a color literal where a token reference is required, in a class, an inline style, a prop that paints or CSS. Props that paint are \`stroke="#8884d8"\` on a chart, a \`COLORS\` array behind \`fill={COLORS[i]}\`, a color in a chart's \`config\` or \`data\`, and SVG drawn from data. Artwork, an SVG whose shapes are all written down, keeps its own colors. Hex, \`rgb()\`, \`oklch()\` and named colors all count. A literal that happens to equal a token's value is still a violation, because it will not follow a theme change. That is the whole point of the rule, and it is the one people argue with until the first rebrand.
 
 The fix is matched against what the project paints: the brand's values where \`src/theme/brand.css\` sets them, the token files' elsewhere, light first and then dark. In a project whose brand makes primary \`#1E6B3C\`, that literal is \`color.primary\`, and its dark lime is \`color.primary\` too. The message says where the value it matched lives: the project's brand, the default theme, or dark.
 
@@ -1065,6 +1066,7 @@ Check options: \`--changed\`, \`--staged\`, \`--format pretty|json|github\`, \`-
 | \`zengin create <dir>\` | A new project: components copied in, engine, MCP, hook and Storybook wired. |
 | \`zengin add <items...>\` | Components or templates from the registry. |
 | \`zengin define [names...]\` | Your own components into the manifest, from their types and CSS. |
+| \`zengin agents\` | The design-system section of \`AGENTS.md\`, from the project's own definitions. Keeps everything else in the file; \`add\`, \`define --write\` and \`upgrade --write\` refresh it. |
 | \`zengin doctor\` | The project itself: agent wiring, pins, definitions, generated files. \`--fix\` repairs. |
 | \`zengin upgrade [items...]\` | What changed upstream since you copied. \`--write\` takes it. |
 | \`zengin init\` | A config in an existing project. \`--from shadcn\`, \`--from package <name>\`. |

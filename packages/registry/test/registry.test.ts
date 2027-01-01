@@ -162,6 +162,14 @@ describe("createProject", () => {
     expect(existsSync(join(dir, ".storybook"))).toBe(false);
     expect(existsSync(join(dir, "stories"))).toBe(false);
 
+    // What an agent reads first names exactly what this project has, and nothing it does not.
+    const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    expect(/from `@\/components\/ui`: (.*)/.exec(agents)![1]!.split(", ").sort()).toEqual(["Badge", "Button", "Card"]);
+    expect(agents).toContain("npx --no-install zengin check");
+    expect(agents).toContain("`--color-primary`");
+    expect(agents).toContain("`src/theme/**`");
+    expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+
     const items = await resolveItems(source, ["dialog"]);
     const added = installItems({ projectDir: dir, items, version: registry.version });
     expect(added.written).toContain("src/components/ui/dialog/dialog.tsx");

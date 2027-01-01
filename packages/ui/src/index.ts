@@ -27,7 +27,7 @@ export { TextArea, type TextAreaProps, type TextAreaSize, type TextAreaResize } 
 export { LineChart, type LineChartProps, type LineChartCurve } from "./components/line-chart/line-chart.js";
 export { BarChart, type BarChartProps } from "./components/bar-chart/bar-chart.js";
 export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline.js";
-export type { ChartTone, Series as ChartSeries } from "./internal/chart.js";
+export type { ChartSeriesTone, ChartTone, Series as ChartSeries } from "./internal/chart.js";
 export { Markdown, type MarkdownProps } from "./components/markdown/markdown.js";
 export { CodeBlock, type CodeBlockProps } from "./components/code-block/code-block.js";
 export { Conversation, type ConversationProps } from "./components/conversation/conversation.js";

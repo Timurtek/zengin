@@ -1544,6 +1544,10 @@
         "type": "boolean",
         "default": true
       },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
       "formatValue": {
         "type": "function"
       },
@@ -1573,7 +1577,8 @@
     },
     "states": [
       "default",
-      "hover"
+      "hover",
+      "focus-visible"
     ],
     "extends": "div"
   },
@@ -1607,6 +1612,10 @@
         "type": "boolean",
         "default": true
       },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
       "formatValue": {
         "type": "function"
       },
@@ -1636,7 +1645,8 @@
     },
     "states": [
       "default",
-      "hover"
+      "hover",
+      "focus-visible"
     ],
     "extends": "div"
   },

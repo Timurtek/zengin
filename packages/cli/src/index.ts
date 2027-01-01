@@ -6,6 +6,7 @@ import { AUDIT_FILES, runAudit } from "./audit.js";
 import { DEFAULT_CHECK, runCheck, type CheckOptions, type Format } from "./check.js";
 import { renderGithub, renderJson, renderPretty } from "./format-cli.js";
 import { runDefine } from "./define.js";
+import { refreshAgentsBlock, runAgents } from "./agents.js";
 import { runDoctor } from "./doctor.js";
 import { init, initFromClaudeDesign, initFromPackage, initFromShadcn } from "./init.js";
 import { historyPath, renderRollup, runReport, runRollup } from "./report.js";
@@ -23,6 +24,7 @@ Usage:
   zengin init --from claude-design    derive them from a Claude Design export: _ds_manifest.json, its stylesheets and .d.ts files
   zengin define [names...]           teach the manifest the components this project owns, from their own types and CSS
   zengin doctor [--fix]               is this project's plumbing what this version expects: agent wiring, pins, generated files
+  zengin agents                       write the design-system section of AGENTS.md from this project's own definitions, and keep the rest
   zengin report [--out file]          one repository's snapshot: violations plus inventory, as JSON, for the rollup
   zengin report --into <dir>          the same, filed as <dir>/<repo>/<time>.json so the directory is the history
   zengin rollup <snapshots|dirs...>   drift, adoption and trends across repositories, from report snapshots
@@ -143,7 +145,7 @@ Exit codes: 0 clean or below --fail-on, 1 violations at or above --fail-on, 2 us
 `;
 
 interface Parsed {
-  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "help" | "version";
+  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "agents" | "help" | "version";
   positional: string[];
   check: CheckOptions;
   init: { from?: string; dir?: string; force: boolean; tokens: string[] };
@@ -177,7 +179,7 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
       return v;
     };
     if (!a.startsWith("-") && !command) {
-      if (a === "check" || a === "explain" || a === "init" || a === "define" || a === "doctor" || a === "report" || a === "rollup" || a === "audit" || a === "create" || a === "add" || a === "tokens" || a === "registry" || a === "theme" || a === "fonts" || a === "icons" || a === "upgrade" || a === "brand" || a === "figma" || a === "mock" || a === "telemetry" || a === "help") command = a;
+      if (a === "check" || a === "explain" || a === "init" || a === "define" || a === "doctor" || a === "report" || a === "rollup" || a === "audit" || a === "create" || a === "add" || a === "tokens" || a === "registry" || a === "theme" || a === "fonts" || a === "icons" || a === "upgrade" || a === "brand" || a === "figma" || a === "mock" || a === "telemetry" || a === "agents" || a === "help") command = a;
       else {
         command = "check";
         positional.push(a);
@@ -378,6 +380,14 @@ export function helpFor(topic: string | undefined): string {
   return ["Usage:", ...usage, "", ...(section.length ? [...section, ""] : []), "Every command: zengin --help", ""].join("\n");
 }
 
+const projectDirOf = (parsed: Parsed): string => (parsed.init.dir ? resolve(process.cwd(), parsed.init.dir) : process.cwd());
+
+/** The component list in AGENTS.md is only worth having while it is true, so the commands that change it rewrite it. */
+function refreshAgents(parsed: Parsed): void {
+  const line = refreshAgentsBlock(projectDirOf(parsed));
+  if (line) process.stdout.write(line + "\n");
+}
+
 const HELP_SECTION: Record<string, string> = { create: "Create and add options:", add: "Create and add options:" };
 
 async function main(): Promise<void> {
@@ -413,6 +423,10 @@ async function main(): Promise<void> {
       await record("init_completed");
       return;
     }
+    case "agents": {
+      process.stdout.write(runAgents(projectDirOf(parsed), parsed.check.config) + "\n");
+      return;
+    }
     case "doctor": {
       const result = runDoctor({
         cwd: parsed.init.dir ? resolve(process.cwd(), parsed.init.dir) : process.cwd(),
@@ -432,6 +446,7 @@ async function main(): Promise<void> {
         ...(parsed.positional.length ? { only: parsed.positional } : {}),
       });
       process.stdout.write(result.report + "\n");
+      if (parsed.scaffold.write) refreshAgents(parsed);
       if (result.notFound.length) process.exitCode = 1;
       return;
     }
@@ -441,6 +456,7 @@ async function main(): Promise<void> {
       return;
     case "add":
       process.stdout.write((await runAdd(parsed.positional, parsed.scaffold, process.cwd())) + "\n");
+      refreshAgents(parsed);
       await record("component_added", { items_count: parsed.positional.length });
       return;
     case "mock":
@@ -451,6 +467,7 @@ async function main(): Promise<void> {
       return;
     case "upgrade":
       process.stdout.write((await runUpgrade(parsed.positional, parsed.scaffold, process.cwd())) + "\n");
+      if (parsed.scaffold.write) refreshAgents(parsed);
       return;
     case "icons":
       process.stdout.write((await runIcons(parsed.positional[0], parsed.scaffold, process.cwd())) + "\n");

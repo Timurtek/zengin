@@ -21,7 +21,7 @@ A project's own stylesheet wins over a utility of the same name. Literal values 
 
 | Rule | Family | Catches |
 | --- | --- | --- |
-| `color-literal` | foundation | Hex, rgb, oklch and named colors in classes, inline styles and CSS. Palette utilities like `bg-red-500` in `semantic` mode. |
+| `color-literal` | foundation | Hex, rgb, oklch and named colors in classes, inline styles, color props (`stroke="#8884d8"` on a chart, a `COLORS` array behind `fill={COLORS[i]}`, a chart `config`) and CSS. Palette utilities like `bg-red-500` in `semantic` mode. |
 | `spacing-literal` | foundation | Arbitrary lengths on margin, padding, gap and scroll offsets. Position offsets are coordinates and are not judged. With no system spacing tokens, Tailwind's scale is the scale and its steps are suggested. |
 | `token-reference` | foundation | Utilities and `var()` references to tokens that do not exist. |
 | `unknown-prop` | contract | Props a system component does not declare. |

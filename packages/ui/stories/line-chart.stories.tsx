@@ -12,7 +12,7 @@ const meta = {
   tags: ["autodocs"],
   argTypes: argTypesFor("LineChart"),
   args: { series: [{ name: "Revenue", values: revenue }], labels: DAYS, height: 220, area: true, curve: "smooth", showGrid: true, showAxis: true, "aria-label": "Revenue, last 30 days" },
-  parameters: { docs: { description: { component: `A line chart for values over an ordered axis. Series share one y axis; hovering shows every series' value at the nearest point. Colors come from the tone tokens. ${classNameAllow("LineChart")}` } } },
+  parameters: { docs: { description: { component: `A line chart for values over an ordered axis. Series share one y axis; hovering shows every series' value at the nearest point. Colors come from the tone and series tokens; the arrow keys step through the values. ${classNameAllow("LineChart")}` } } },
   render: (args) => (
     <div style={{ width: "40rem", maxWidth: "100%" }}>
       <LineChart {...args} />
@@ -27,6 +27,11 @@ export const Area: Story = {};
 
 export const TwoSeries: Story = {
   args: { series: [{ name: "Revenue", values: revenue }, { name: "Refunds", values: refunds, tone: "danger" }], area: false },
+};
+
+/** The line breaks where a value is missing, and a value on its own is a dot. */
+export const MissingValues: Story = {
+  args: { series: [{ name: "Revenue", values: revenue.map((v, i) => (i === 9 || i === 10 || i === 12 ? null : v)) }] },
 };
 
 export const Curves: Story = {

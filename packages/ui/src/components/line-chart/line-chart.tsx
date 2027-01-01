@@ -1,11 +1,11 @@
 import { forwardRef, useState, type HTMLAttributes, type MutableRefObject, type PointerEvent, type Ref } from "react";
-import { areaPath, defaultFormat, describeSeries, extent, linePath, TONES, useWidth, xAt, yAt, type ChartTone, type Frame, type Series } from "../../internal/chart.js";
+import { areaPath, ChartTable, defaultFormat, describeSeries, extent, formatOrMissing, isValue, linePath, plotProps, segments, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 
 export type LineChartCurve = "linear" | "smooth";
 
 export interface LineChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
-  /** One or more series of equal length. Tones cycle through primary, success, warning, danger, neutral when unset. */
+  /** One or more series of equal length; `null` leaves a gap. Untoned series take primary, then the series colors, in order. */
   series: Series[];
   /** One label per point, shown on the x axis (first, last, and a few between) and in the hover readout. */
   labels?: string[];
@@ -16,6 +16,8 @@ export interface LineChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
   curve?: LineChartCurve;
   showGrid?: boolean;
   showAxis?: boolean;
+  /** Show the values as a table under the chart. Assistive tech gets the table either way. */
+  showTable?: boolean;
   /** Formats values on the axis and in the readout. Default abbreviates thousands. */
   formatValue?: (value: number) => string;
   /** What the chart shows, for assistive tech. Required. */
@@ -26,10 +28,10 @@ const FRAME_PAD = { top: 12, right: 12, bottom: 28, left: 44 };
 
 /**
  * A line chart for values over an ordered axis: revenue by day, signups by week. Series share one y axis.
- * Hovering shows every series' value at the nearest point. Colors come from the tone tokens.
+ * Hovering, or the arrow keys, shows every series' value at a point. Colors come from the tone and series tokens.
  */
 export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function LineChart(
-  { series, labels, height = 220, area = false, curve = "smooth", showGrid = true, showAxis = true, formatValue = defaultFormat, className, ...rest },
+  { series, labels, height = 220, area = false, curve = "smooth", showGrid = true, showAxis = true, showTable = false, formatValue = defaultFormat, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
@@ -37,7 +39,8 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const { min, max, ticks } = extent(series);
   const frame: Frame = { width, height, ...(showAxis ? FRAME_PAD : { top: 4, right: 4, bottom: 4, left: 4 }) };
-  const toned = series.map((s, i) => ({ ...s, tone: s.tone ?? TONES[i % TONES.length]! }));
+  const toned = toneSeries(series);
+  const label = rest["aria-label"];
   const baseline = yAt(frame, Math.max(min, 0), min, max);
 
   const onMove = (e: PointerEvent<SVGSVGElement>): void => {
@@ -52,10 +55,11 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const labelIndexes = axisLabelIndexes(count, Math.floor((width - frame.left - frame.right) / 72));
 
   return (
-    <div ref={mergeRefs(ref, box)} className={cx("z-chart", className)} data-kind="line" {...rest}>
+    <div ref={mergeRefs(ref, box)} role="group" className={cx("z-chart", className)} data-kind="line" {...rest}>
       <p className="z-sr-only">{describeSeries(series, formatValue)}</p>
+      <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: formatValue })}>
       {width > 0 && (
-        <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden="true" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+        <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           {showGrid &&
             ticks.map((t) => (
               <line key={t} className="z-chart__grid" x1={frame.left} x2={width - frame.right} y1={yAt(frame, t, min, max)} y2={yAt(frame, t, min, max)} />
@@ -74,30 +78,40 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
               </text>
             ))}
           {toned.map((s) => {
-            const points = s.values.map((v, i) => [xAt(frame, i, count), yAt(frame, v, min, max)] as [number, number]);
+            const runs = segments(s.values, (v, i) => [xAt(frame, i, count), yAt(frame, v, min, max)]);
             return (
-              <g key={s.name} data-tone={s.tone}>
-                {area && <path className="z-chart__area" d={areaPath(points, baseline, curve === "smooth")} />}
-                <path className="z-chart__line" d={linePath(points, curve === "smooth")} />
+              <g key={s.name}>
+                {runs.map((points, k) =>
+                  // A value with a gap on both sides has no line to belong to, so it is drawn as a dot.
+                  points.length === 1 ? (
+                    <circle key={k} data-tone={s.tone} cx={points[0]![0]} cy={points[0]![1]} r={3} />
+                  ) : (
+                    <g key={k} data-tone={s.tone}>
+                      {area && <path className="z-chart__area" d={areaPath(points, baseline, curve === "smooth")} />}
+                      <path className="z-chart__line" d={linePath(points, curve === "smooth")} />
+                    </g>
+                  ),
+                )}
               </g>
             );
           })}
           {hover !== null && count > 0 && (
             <g className="z-chart__cursor">
               <line x1={xAt(frame, hover, count)} x2={xAt(frame, hover, count)} y1={frame.top} y2={height - frame.bottom} />
-              {toned.map((s) => s.values[hover] !== undefined && <circle key={s.name} data-tone={s.tone} cx={xAt(frame, hover, count)} cy={yAt(frame, s.values[hover]!, min, max)} r={4} />)}
+              {toned.map((s) => isValue(s.values[hover]) && <circle key={s.name} data-tone={s.tone} cx={xAt(frame, hover, count)} cy={yAt(frame, s.values[hover]!, min, max)} r={4} />)}
             </g>
           )}
         </svg>
       )}
-      {hover !== null && count > 0 && (
+      </div>
+      {hover !== null && count > 0 && width > 0 && (
         <div className="z-chart__readout" style={{ left: `${(xAt(frame, hover, count) / width) * 100}%` }} data-side={hover > count / 2 ? "left" : "right"}>
           {labels?.[hover] && <span className="z-chart__readout-label">{labels[hover]}</span>}
           {toned.map((s) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
               <span className="z-chart__swatch" />
               {s.name}
-              <strong>{s.values[hover] === undefined ? "" : formatValue(s.values[hover]!)}</strong>
+              <strong>{formatOrMissing(s.values[hover], formatValue)}</strong>
             </span>
           ))}
         </div>
@@ -112,6 +126,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
           ))}
         </ul>
       )}
+      <ChartTable caption={label} series={series} labels={labels} count={count} format={formatValue} visible={showTable} />
     </div>
   );
 });

@@ -63,8 +63,8 @@ Every component renders its variant props as `data-*` attributes and the stylesh
 | `Progress` | `value`, `max`, `label`, `showValue`, `size` sm, md, `tone` primary, neutral, success, warning, danger. Indeterminate without a value. | determinate, indeterminate |
 | `Separator` | `orientation` horizontal, vertical. `label`. `decorative`. | |
 | `TextArea` | `label`, `description`, `error`, `size` sm, md, lg, `resize` none, vertical, both, `rows`, plus every `<textarea>` prop. | hover, focus-visible, disabled, readonly, invalid |
-| `LineChart` | `series` (name, values, tone), `labels`, `height`, `area`, `curve` linear, smooth, `showGrid`, `showAxis`, `formatValue`, `aria-label`. Hover shows every series at the nearest point. | default, hover |
-| `BarChart` | `series`, `labels`, `height`, `showGrid`, `showAxis`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
+| `LineChart` | `series` (name, values, tone), `labels`, `height`, `area`, `curve` linear, smooth, `showGrid`, `showAxis`, `showTable`, `formatValue`, `aria-label`. Hover shows every series at the nearest point. | default, hover |
+| `BarChart` | `series`, `labels`, `height`, `showGrid`, `showAxis`, `showTable`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
 | `Sparkline` | `values`, `tone`, `height`, `area`, `aria-label`. Sets `data-trend` up, down or flat. | |
 | `Markdown` | `text`, `streaming`. The subset models produce: paragraphs, headings, lists, fenced code (as `CodeBlock`), quotes, pipe tables (as `Table`), inline code, bold, italic, links. Never raw HTML. | default, streaming |
 | `CodeBlock` | `code`, `language`, `showCopy`. | default, copied |
@@ -98,7 +98,7 @@ Ten components in the shape of AI Elements, taking the Vercel AI SDK's message p
 
 ## Charts, motion and breakpoints
 
-The charts are SVG drawn at the container's real width, with colors from the tone tokens and no charting library; `src/styles/chart.css` is their shared foundation. `src/styles/motion.css` holds the enter presets: `z-enter-fade`, `z-enter-rise`, `z-enter-scale`, and `z-stagger` for children arriving in order, all on the duration and easing tokens and all collapsing to a fade under reduced motion. `breakpoint.sm` to `breakpoint.xl` in `tokens.json` are the widths layouts change at; media queries cannot read custom properties, so they document the values to write.
+The charts are SVG drawn at the container's real width, with no charting library. Untoned series take `color.primary`, then `color.series-2` to `color.series-5`, which never mean a status; past five they are neutral. `null` is a missing value and draws nothing. Arrow keys step through the values, and every chart carries them as a table, visible with `showTable`; `src/styles/chart.css` is their shared foundation. `src/styles/motion.css` holds the enter presets: `z-enter-fade`, `z-enter-rise`, `z-enter-scale`, and `z-stagger` for children arriving in order, all on the duration and easing tokens and all collapsing to a fade under reduced motion. `breakpoint.sm` to `breakpoint.xl` in `tokens.json` are the widths layouts change at; media queries cannot read custom properties, so they document the values to write.
 
 ## Storybook
 

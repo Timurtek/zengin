@@ -520,6 +520,69 @@ describe("charts", () => {
     expect(sparks[2]!.querySelector(".z-sr-only")).toHaveTextContent("no data");
   });
 
+  /** jsdom lays nothing out, so the plot has no width and draws nothing. Give it one. */
+  const withWidth = (run: () => void): void => {
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 400 });
+    try {
+      run();
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", own);
+    }
+  };
+
+  it("never gives a series a status color it did not ask for", () => {
+    const series = ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({ name, values: [1, 2] }));
+    const { container } = render(<BarChart series={series} aria-label="Regions" />);
+    const tones = [...container.querySelectorAll(".z-chart__legend li")].map((li) => li.getAttribute("data-tone"));
+    expect(tones).toEqual(["primary", "series-2", "series-3", "series-4", "series-5", "neutral", "neutral"]);
+  });
+
+  it("draws no bar for a missing value, and a hairline for zero", () => {
+    withWidth(() => {
+      const { container } = render(<BarChart series={[{ name: "Signups", values: [5, null, 0] }]} labels={["Mon", "Tue", "Wed"]} aria-label="Signups" />);
+      const bars = container.querySelectorAll(".z-chart__bar");
+      expect(bars).toHaveLength(2);
+      expect(bars[1]).toHaveAttribute("height", "1");
+      expect(container.querySelector(".z-sr-only")).toHaveTextContent("Signups: 2 points from 0 to 5, latest 0, 1 missing");
+    });
+  });
+
+  it("breaks a line at a missing value and dots a value that stands alone", () => {
+    withWidth(() => {
+      const { container } = render(<LineChart series={[{ name: "Signups", values: [1, 2, null, 4, null, 5, 6] }]} aria-label="Signups" />);
+      expect(container.querySelectorAll(".z-chart__line")).toHaveLength(2);
+      expect(container.querySelectorAll("svg circle")).toHaveLength(1);
+      expect(container.querySelector("svg")!.innerHTML).not.toContain("NaN");
+    });
+  });
+
+  it.each([["line", LineChart], ["bar", BarChart]] as const)("steps through the %s chart's values from the keyboard", (_kind, Chart) => {
+    withWidth(() => {
+      const { container } = render(<Chart series={[{ name: "Signups", values: [5, null, 7] }]} labels={["Mon", "Tue", "Wed"]} aria-label="Signups" />);
+      const plot = screen.getByRole("slider", { name: "Signups, values" });
+      fireEvent.focus(plot);
+      expect(plot).toHaveAttribute("aria-valuetext", "Wed: Signups 7");
+      expect(container.querySelector(".z-chart__readout")).toHaveTextContent("Wed");
+      fireEvent.keyDown(plot, { key: "ArrowLeft" });
+      expect(plot).toHaveAttribute("aria-valuetext", "Tue: Signups No data");
+      fireEvent.keyDown(plot, { key: "Home" });
+      expect(plot).toHaveAttribute("aria-valuenow", "1");
+      fireEvent.keyDown(plot, { key: "Escape" });
+      expect(container.querySelector(".z-chart__readout")).toBeNull();
+    });
+  });
+
+  it("carries every value as a table, on screen when asked", () => {
+    const props = { series: [{ name: "Signups", values: [5, null] }], labels: ["Mon", "Tue"], "aria-label": "Signups" };
+    const { container, rerender } = render(<BarChart {...props} />);
+    const table = screen.getByRole("table", { name: "Signups" });
+    expect(table.parentElement).toHaveClass("z-sr-only");
+    expect([...table.querySelectorAll("tbody tr")].map((r) => r.textContent)).toEqual(["Mon5", "TueNo data"]);
+    rerender(<BarChart {...props} showTable />);
+    expect(container.querySelector(".z-chart__table table")).not.toBeNull();
+  });
+
   it("computes tidy extents, paths, labels and formats", () => {
     expect(extent([{ name: "a", values: [3, 47, 12] }])).toEqual({ min: 0, max: 60, ticks: [0, 20, 40, 60] });
     expect(extent([{ name: "a", values: [-5, 5] }]).min).toBeLessThanOrEqual(-5);

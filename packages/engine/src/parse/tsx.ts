@@ -72,17 +72,41 @@ export interface Comment {
   endLine: number;
 }
 
+/** A static string that reaches a prop which paints: `stroke="#8884d8"`, or an entry of `COLORS` behind `fill={COLORS[i]}`. */
+export interface PaintValue {
+  value: string;
+  /** Range of the string literal itself, quotes included, wherever in the file it is written. */
+  range: Range;
+  /** The prop it reaches and the tag that prop is on. */
+  attr: string;
+  tag: string;
+  /** `paint`: an SVG paint prop, where any color is a color. `prop`: a component's own prop, where `color="green"` may name a variant. */
+  via: "paint" | "prop";
+}
+
 export interface TsxFile {
   imports: ImportUse[];
   elements: JsxElementInfo[];
   /** Class strings inside cva/clsx/cn calls that are not attached to an element's className. */
   looseClassSpans: StringSpan[];
+  /** Strings that reach a color-carrying prop, each literal once. */
+  paints: PaintValue[];
   comments: Comment[];
   lines: LineIndex;
 }
 
 const CLASS_CALLS = new Set(["cva", "clsx", "cn", "cx", "classnames", "twMerge", "twJoin", "tv"]);
 const CLASS_ATTRS = new Set(["className", "class"]);
+
+/** SVG paint attributes, in JSX and in plain SVG spelling. They mean the same on `<path>` and on a chart library's `<Line>`. */
+const PAINT_ATTRS = new Set(["fill", "stroke", "stopColor", "stop-color", "floodColor", "flood-color", "lightingColor", "lighting-color"]);
+/** Props that hand a component its data or its series setup. Only color-named keys inside them are read. */
+const DATA_ATTRS = new Set(["data", "config", "series"]);
+const COLOR_KEY = /^(?:fill|stroke|colors?|[a-z]\w*Colors?)$/;
+/** What places and sizes a shape. A chart computes these; a logo or an illustration has them written down. */
+const GEOMETRY = new Set(["d", "points", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "transform", "strokeDasharray", "strokeDashoffset"]);
+/** Black and white inside these are coverage, not color. */
+const MASKS = new Set(["mask", "clipPath"]);
 
 // Babel AST nodes are typed loosely here; the walker only touches a few well-known shapes.
 type Node = { type: string; start?: number | null; end?: number | null; [k: string]: unknown };
@@ -99,6 +123,7 @@ export function parseTsx(content: string): TsxFile {
     imports: [],
     elements: [],
     looseClassSpans: [],
+    paints: [],
     comments: (ast.comments ?? []).map((c) => ({ text: c.value.trim(), line: c.loc.start.line, endLine: c.loc.end.line })),
     lines,
   };
@@ -204,6 +229,87 @@ export function parseTsx(content: string): TsxFile {
     return dynamic;
   };
 
+  const bindings = new Map<string, Node | null>();
+  const carriers: { attr: string; tag: string; via: PaintValue["via"]; keyed: boolean; value: Node }[] = [];
+  let masks = 0;
+  /** The `<svg>` elements being walked, innermost last, and whether any shape in each is computed. */
+  const drawings: { computed: boolean }[] = [];
+
+  const noteCarriers = (tag: string, intrinsic: boolean, attributes: Node[]): void => {
+    // `motion.path` is a path.
+    const svgTag = /^[a-z]/.test(tag.split(".").pop()!);
+    const computed = svgTag && tag !== "svg" && attributes.some((a) => a.type === "JSXAttribute" && GEOMETRY.has((a["name"] as Node)["name"] as string) && isComputed(a["value"] as Node | null));
+    if (computed && drawings.length) drawings[drawings.length - 1]!.computed = true;
+    // Outside any <svg> in this file there is only the shape itself to go by. A gradient stop has no shape, and
+    // one that is not in an <svg> is in a chart component.
+    if (svgTag && !drawings.length && !computed && tag !== "stop") return;
+    for (const a of attributes) {
+      if (a.type !== "JSXAttribute" || !a["value"]) continue;
+      const attr = (a["name"] as Node)["name"];
+      if (typeof attr !== "string") continue;
+      const value = a["value"] as Node;
+      if (PAINT_ATTRS.has(attr)) carriers.push({ attr, tag, via: "paint", keyed: false, value });
+      else if (intrinsic) continue;
+      else if (COLOR_KEY.test(attr)) carriers.push({ attr, tag, via: "prop", keyed: false, value });
+      else if (DATA_ATTRS.has(attr)) carriers.push({ attr, tag, via: "prop", keyed: true, value });
+    }
+  };
+
+  /**
+   * The string literals an expression can evaluate to, followed through names declared in this file. With `keyed`,
+   * only strings under a color-named key count, so a data row's other fields are never read as colors.
+   */
+  const staticStrings = (n: Node | null | undefined, keyed: boolean, out: Node[], seen: Set<Node>): void => {
+    if (!n || seen.has(n)) return;
+    seen.add(n);
+    const into = (x: unknown, k = keyed): void => staticStrings(x as Node | null, k, out, seen);
+    switch (n.type) {
+      case "StringLiteral":
+        if (!keyed) out.push(n);
+        return;
+      case "TemplateLiteral":
+        if (!keyed && (n["expressions"] as Node[]).length === 0) out.push(n);
+        return;
+      case "JSXExpressionContainer":
+      case "TSAsExpression":
+      case "TSSatisfiesExpression":
+      case "TSNonNullExpression":
+      case "ParenthesizedExpression":
+        return into(n["expression"]);
+      case "ConditionalExpression":
+        into(n["consequent"]);
+        return into(n["alternate"]);
+      case "LogicalExpression":
+        into(n["left"]);
+        return into(n["right"]);
+      case "ArrayExpression":
+        for (const e of n["elements"] as (Node | null)[]) into(e);
+        return;
+      case "ObjectExpression":
+        for (const p of n["properties"] as Node[]) {
+          if (p.type === "SpreadElement") into(p["argument"]);
+          if (p.type !== "ObjectProperty") continue;
+          into(p["value"], keyed && !COLOR_KEY.test(keyName(p) ?? ""));
+        }
+        return;
+      case "Identifier":
+        return into(bindings.get(n["name"] as string));
+      case "MemberExpression":
+      case "OptionalMemberExpression": {
+        const object = n["object"] as Node;
+        const target = object.type === "Identifier" ? unwrap(bindings.get(object["name"] as string)) : undefined;
+        if (!target) return;
+        if (!n["computed"] && target.type === "ObjectExpression") {
+          const name = (n["property"] as Node)["name"];
+          return into((target["properties"] as Node[]).find((p) => p.type === "ObjectProperty" && keyName(p) === name)?.["value"]);
+        }
+        // COLORS[i % COLORS.length] can be any entry. COLORS.length is none of them.
+        if (n["computed"]) into(target);
+        return;
+      }
+    }
+  };
+
   const readAttr = (a: Node): JsxAttr | undefined => {
     if (a.type !== "JSXAttribute") return undefined;
     const nameNode = a["name"] as Node;
@@ -273,6 +379,12 @@ export function parseTsx(content: string): TsxFile {
   const visit = (n: Node | null | undefined, inClassCall: boolean): void => {
     if (!n || typeof n !== "object") return;
     switch (n.type) {
+      case "VariableDeclarator": {
+        const id = n["id"] as Node;
+        // Declared twice, in two functions say, and the name no longer says which one is meant.
+        if (id.type === "Identifier") bindings.set(id["name"] as string, bindings.has(id["name"] as string) ? null : (n["init"] as Node | null));
+        break;
+      }
       case "ImportDeclaration": {
         const source = (n["source"] as Node)["value"] as string;
         const declType = n["importKind"] === "type";
@@ -310,7 +422,17 @@ export function parseTsx(content: string): TsxFile {
           childrenSource: content.slice(childrenStart, childrenEnd),
           openingSource: sourceOf(opening),
         });
+        if (MASKS.has(tag)) masks++;
+        const before = carriers.length;
+        if (tag === "svg") drawings.push({ computed: false });
+        if (masks === 0) noteCarriers(tag, /^[a-z]/.test(rootName) && !tag.includes("."), opening["attributes"] as Node[]);
         for (const c of n["children"] as Node[]) visit(c, false);
+        if (MASKS.has(tag)) masks--;
+        // Every shape written down: artwork, whose colors are its own. A component inside it still answers for itself.
+        if (tag === "svg" && !drawings.pop()!.computed) {
+          const inside = carriers.splice(before);
+          carriers.push(...inside.filter((c) => !/^[a-z]/.test(c.tag.split(".").pop()!)));
+        }
         for (const a of opening["attributes"] as Node[]) {
           if (a.type === "JSXAttribute" && a["value"]) {
             const v = a["value"] as Node;
@@ -345,7 +467,40 @@ export function parseTsx(content: string): TsxFile {
   };
 
   visit(ast.program, false);
+
+  // After the walk, because a component often reads a constant declared below it.
+  const painted = new Set<number>();
+  for (const c of carriers) {
+    const found: Node[] = [];
+    staticStrings(c.value, c.keyed, found, new Set());
+    for (const s of found) {
+      if (painted.has(s.start ?? 0)) continue;
+      painted.add(s.start ?? 0);
+      const value = s.type === "StringLiteral" ? (s["value"] as string) : ((s["quasis"] as Node[])[0]!["value"] as { cooked: string }).cooked;
+      file.paints.push({ value, range: rangeOf(s), attr: c.attr, tag: c.tag, via: c.via });
+    }
+  }
   return file;
+}
+
+/** An attribute value that depends on something, as against one written down: `x={scale(i)}`, not `x={4}`. */
+function isComputed(value: Node | null): boolean {
+  if (value?.type !== "JSXExpressionContainer") return false;
+  let e = value["expression"] as Node;
+  if (e.type === "UnaryExpression") e = e["argument"] as Node;
+  return !(e.type === "NumericLiteral" || e.type === "StringLiteral" || (e.type === "TemplateLiteral" && (e["expressions"] as Node[]).length === 0));
+}
+
+function keyName(p: Node): string | undefined {
+  const key = p["key"] as Node;
+  if (p["computed"]) return undefined;
+  return key.type === "Identifier" ? (key["name"] as string) : key.type === "StringLiteral" ? (key["value"] as string) : undefined;
+}
+
+/** The value behind `as const`, `satisfies X` and parentheses. */
+function unwrap(n: Node | null | undefined): Node | null | undefined {
+  while (n && (n.type === "TSAsExpression" || n.type === "TSSatisfiesExpression" || n.type === "ParenthesizedExpression")) n = n["expression"] as Node;
+  return n;
 }
 
 const UNITLESS = new Set([
