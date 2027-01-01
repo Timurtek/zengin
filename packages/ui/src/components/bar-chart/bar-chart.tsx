@@ -1,6 +1,7 @@
-import { forwardRef, useState, type HTMLAttributes, type MutableRefObject, type Ref } from "react";
+import { forwardRef, useRef, useState, type HTMLAttributes, type MutableRefObject, type Ref } from "react";
 import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, formatOrMissing, formats, isValue, plotProps, readoutAbove, readoutLeft, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
+import { place, useGlide } from "../../internal/glide.js";
 
 export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   /** One or more series of equal length; several draw grouped bars per label. `null` draws no bar and reads "No data". */
@@ -49,6 +50,19 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const labelled = new Set(axisLabelIndexes(count, Math.floor(inner / 48)));
   const baseline = yAt(frame, Math.max(min, 0), min, max);
 
+  const active = hover !== null && hover < count ? hover : null;
+  // The bars last looked at stay named while the panel fades out.
+  const [last, setLast] = useState<number | null>(null);
+  if (active !== null && active !== last) setLast(active);
+  const shown = active ?? (last !== null && last < count ? last : null);
+  const band = useRef<SVGRectElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const middle = (i: number): number => frame.left + i * groupWidth + groupWidth / 2;
+  useGlide(active === null ? null : { cursor: middle(active) - groupWidth / 2, panel: readoutLeft(middle(active), width) }, (now) => {
+    place(band.current, now.cursor);
+    place(panel.current, now.panel);
+  });
+
   return (
     <div ref={mergeRefs(ref, box)} role="group" className={cx("z-chart", className)} data-kind="bar" {...rest}>
       <p className="z-sr-only">{describeSeries(series, full)}</p>
@@ -72,6 +86,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
                 {axis(t)}
               </text>
             ))}
+          {shown !== null && <rect ref={band} className="z-chart__band" data-on={active !== null || undefined} y={frame.top} width={groupWidth} height={Math.max(0, height - frame.top - frame.bottom)} rx={4} />}
           {Array.from({ length: count }, (_, i) => {
             const x0 = frame.left + i * groupWidth + groupInset;
             // Where the next piece of a stack starts, above and below zero.
@@ -79,7 +94,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
             let below = 0;
             const last = toned.reduce((n, s, k) => (isValue(s.values[i]) && s.values[i] !== 0 ? k : n), -1);
             return (
-              <g key={i} className="z-chart__group" data-dim={(hover !== null && hover !== i) || undefined} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
+              <g key={i} className="z-chart__group" data-dim={(active !== null && active !== i) || undefined} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
                 <rect x={frame.left + i * groupWidth} y={frame.top} width={groupWidth} height={height - frame.top - frame.bottom} fill="transparent" />
                 {toned.map((s, k) => {
                   const v = s.values[i];
@@ -109,14 +124,14 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
           })}
         </svg>
       </div>
-      {hover !== null && count > 0 && (
-        <div className="z-chart__readout" data-above={readoutAbove(frame.left + hover * groupWidth + groupWidth / 2, width) || undefined} style={{ left: readoutLeft(frame.left + hover * groupWidth + groupWidth / 2, width) }}>
-          {labels?.[hover] && <span className="z-chart__readout-label">{labels[hover]}</span>}
+      {shown !== null && (
+        <div ref={panel} className="z-chart__readout" data-on={active !== null || undefined} data-above={readoutAbove(middle(shown), width) || undefined} aria-hidden="true">
+          {labels?.[shown] && <span className="z-chart__readout-label">{labels[shown]}</span>}
           {toned.map((s) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
               <span className="z-chart__swatch" />
               <span>{s.name}</span>
-              <strong>{formatOrMissing(s.values[hover], full)}</strong>
+              <strong>{formatOrMissing(s.values[shown], full)}</strong>
             </span>
           ))}
         </div>

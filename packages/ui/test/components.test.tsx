@@ -569,7 +569,7 @@ describe("charts", () => {
       fireEvent.keyDown(plot, { key: "Home" });
       expect(plot).toHaveAttribute("aria-valuenow", "1");
       fireEvent.keyDown(plot, { key: "Escape" });
-      expect(container.querySelector(".z-chart__readout")).toBeNull();
+      expect(container.querySelector(".z-chart__readout[data-on]")).toBeNull();
     });
   });
 

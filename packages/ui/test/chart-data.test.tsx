@@ -8,7 +8,7 @@ import { buildBoard, change, parseSales, read } from "../stories/board/data.js";
 
 afterEach(cleanup);
 
-const cursorX = (c: HTMLElement): number => Number(c.querySelector(".z-chart__cursor line")!.getAttribute("x1"));
+const cursorX = (c: HTMLElement): number => Number(/translate\(([\d.]+)px/.exec(c.querySelector<SVGElement>(".z-chart__cursor > rect")!.style.transform)![1]);
 
 describe("charts drawn from data", () => {
   it("is in the HTML before any script runs", () => {

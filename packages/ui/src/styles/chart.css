@@ -47,10 +47,26 @@
   stroke: color-mix(in srgb, var(--color-text) 32%, transparent);
 }
 
-.z-chart__cursor line {
-  stroke: color-mix(in srgb, var(--color-text) 40%, transparent);
-  stroke-dasharray: 3 3;
-}
+/* Hovering: the cursor, the dots and the panel glide to the next point on springs (internal/glide.ts), and fade
+   in and out. Their places are set there, so nothing here may transition a transform. */
+.z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout) { opacity: 0; transition: opacity var(--duration-normal) var(--ease-standard); }
+.z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout)[data-on] { opacity: 1; transition-duration: var(--duration-fast); }
+.z-chart__cursor, .z-chart__spot, .z-chart__band { pointer-events: none; }
+.z-chart__mask { mask-type: alpha; }
+.z-chart__hair { stop-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.z-chart__band { fill: color-mix(in srgb, var(--color-text) 4%, transparent); }
+.z-chart__dot { transition: opacity var(--duration-fast) var(--ease-standard); }
+.z-chart__dot[data-off] { opacity: 0; }
+.z-chart__cursor .z-chart__halo { fill: currentColor; stroke: none; opacity: 0.18; }
+
+/* The chart steps back around the cursor; the spot draws the nearby part of each line at full strength. */
+.z-chart :is(.z-chart__strokes, .z-chart__area) { transition: opacity var(--duration-slow) var(--ease-standard), d var(--duration-slow) var(--ease-emphasized); }
+.z-chart:has(.z-chart__spot[data-on]) .z-chart__strokes { opacity: 0.4; }
+.z-chart:has(.z-chart__spot[data-on]) .z-chart__area { opacity: 0.6; }
+
+/* A date the pill would touch makes way for it. */
+:is(.z-chart__tick, .z-chart__peak) { transition: opacity var(--duration-fast) var(--ease-standard); }
+:is(.z-chart__tick, .z-chart__peak)[data-under] { opacity: 0; }
 
 .z-chart__pill rect { fill: var(--color-text); }
 .z-chart__pill text {
@@ -191,7 +207,8 @@
   line-height: var(--leading-tight);
   white-space: nowrap;
   pointer-events: none;
-  transition: left var(--duration-fast) var(--ease-standard);
+  left: 0;
+  will-change: transform;
 }
 
 .z-chart__readout-row[data-rule] {
@@ -265,5 +282,6 @@
 @media (prefers-reduced-motion: reduce) {
   .z-chart__draw, .z-chart__bar, .z-chart__notes { animation: none; }
   .z-chart__line, .z-chart__area, .z-chart__bar { transition: none; }
-  .z-chart__group, .z-chart__readout { transition-duration: 0ms; }
+  .z-chart .z-chart__strokes, .z-chart .z-chart__area, .z-chart__group, .z-chart__tick, .z-chart__dot { transition: none; }
+  .z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout), .z-chart :is(.z-chart__cursor, .z-chart__spot, .z-chart__band, .z-chart__readout)[data-on] { transition: none; }
 }

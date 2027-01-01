@@ -282,6 +282,58 @@ export function segments(values: (number | null)[], at: (v: number, i: number) =
   return out;
 }
 
+/** The slope of the curve at each point (Fritsch-Carlson), flat at every peak and valley. */
+function tangents(points: [number, number][]): number[] {
+  const n = points.length;
+  const dx = points.slice(1).map((p, i) => p[0] - points[i]![0]);
+  const slope = points.slice(1).map((p, i) => (p[1] - points[i]![1]) / (dx[i]! || 1));
+  return points.map((_, i) => {
+    if (i === 0) return slope[0]!;
+    if (i === n - 1) return slope[n - 2]!;
+    const [l, r] = [slope[i - 1]!, slope[i]!];
+    if (l * r <= 0) return 0;
+    const [wl, wr] = [2 * dx[i]! + dx[i - 1]!, dx[i]! + 2 * dx[i - 1]!];
+    return (wl + wr) / (wl / l + wr / r);
+  });
+}
+
+/** The last index whose value is at or before `x`, in a rising list. */
+export function indexBefore(xs: readonly number[], x: number): number {
+  let [lo, hi] = [0, xs.length - 1];
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (xs[mid]! <= x) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/**
+ * The height of a drawn line at any x, exactly as `linePath` draws it, so a dot can travel along the line. Between
+ * two runs it crosses straight over, and past the ends it stays at the end.
+ */
+export function lineAt(runs: [number, number][][], smooth: boolean): (x: number) => number {
+  const drawn = runs.filter((r) => r.length);
+  const points = drawn.flat();
+  const xs = points.map((p) => p[0]);
+  const slopes = drawn.flatMap((r) => (smooth && r.length > 2 ? tangents(r) : r.map(() => null)));
+  const ends = new Set<number>();
+  let n = 0;
+  for (const r of drawn) ends.add((n += r.length) - 1);
+  return (x) => {
+    if (!points.length) return 0;
+    const i = indexBefore(xs, x);
+    const [p, q] = [points[i]!, points[i + 1]];
+    if (!q || x <= p[0]) return p[1];
+    const w = q[0] - p[0];
+    const t = (x - p[0]) / w;
+    const [a, b] = [slopes[i], slopes[i + 1]];
+    if (ends.has(i) || a == null || b == null) return p[1] + (q[1] - p[1]) * t;
+    const u = 1 - t;
+    return u ** 3 * p[1] + 3 * u * u * t * (p[1] + (a * w) / 3) + 3 * u * t * t * (q[1] - (b * w) / 3) + t ** 3 * q[1];
+  };
+}
+
 /**
  * A polyline through the points, or a smooth curve that never leaves the range of the two values it joins
  * (Fritsch-Carlson monotone cubic): a curve that overshoots draws a peak that is not in the data.
@@ -291,19 +343,11 @@ export function linePath(points: [number, number][], smooth: boolean): string {
   const at = ([x, y]: [number, number]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
   if (points.length < 3 || !smooth) return points.map((p, i) => `${i === 0 ? "M" : "L"}${at(p)}`).join(" ");
   const n = points.length;
-  const dx = points.slice(1).map((p, i) => p[0] - points[i]![0]);
-  const slope = points.slice(1).map((p, i) => (p[1] - points[i]![1]) / (dx[i]! || 1));
-  const tangent = points.map((_, i) => {
-    if (i === 0) return slope[0]!;
-    if (i === n - 1) return slope[n - 2]!;
-    const [l, r] = [slope[i - 1]!, slope[i]!];
-    if (l * r <= 0) return 0;
-    const [wl, wr] = [2 * dx[i]! + dx[i - 1]!, dx[i]! + 2 * dx[i - 1]!];
-    return (wl + wr) / (wl / l + wr / r);
-  });
+  const tangent = tangents(points);
   let d = `M${at(points[0]!)}`;
   for (let i = 0; i < n - 1; i++) {
-    const [p, q, h] = [points[i]!, points[i + 1]!, dx[i]! / 3];
+    const [p, q] = [points[i]!, points[i + 1]!];
+    const h = (q[0] - p[0]) / 3;
     d += ` C${at([p[0] + h, p[1] + tangent[i]! * h])}, ${at([q[0] - h, q[1] - tangent[i + 1]! * h])}, ${at(q)}`;
   }
   return d;

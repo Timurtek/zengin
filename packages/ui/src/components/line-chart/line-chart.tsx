@@ -1,6 +1,7 @@
-import { forwardRef, useId, useState, type HTMLAttributes, type MutableRefObject, type PointerEvent, type Ref } from "react";
-import { areaPath, axisLabelIndexes, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, formatOrMissing, formats, isValue, linePath, plotProps, readoutAbove, readoutLeft, spread, timeTicks, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { forwardRef, useId, useMemo, useRef, useState, type HTMLAttributes, type MutableRefObject, type PointerEvent, type Ref } from "react";
+import { areaPath, axisLabelIndexes, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, formatOrMissing, formats, indexBefore, isValue, lineAt, linePath, plotProps, readoutAbove, readoutLeft, spread, timeTicks, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
+import { place, useGlide } from "../../internal/glide.js";
 
 export type LineChartCurve = "linear" | "smooth";
 
@@ -46,6 +47,9 @@ export interface LineChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
 }
 
 const textWidth = (s: string): number => s.length * 6.6;
+const PILL = 21;
+/** Rolling through more dates than this would be a blur, and a lot of elements. */
+const ROLL_MAX = 120;
 
 /**
  * A line chart for values over an ordered axis: revenue by day, signups by week. Series share one y axis.
@@ -58,6 +62,14 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const [box, width] = useWidth<HTMLDivElement>();
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
+  // The point last looked at stays in place while the cursor fades out.
+  const [last, setLast] = useState<number | null>(null);
+  const cursor = useRef<SVGRectElement>(null);
+  const spot = useRef<SVGRectElement>(null);
+  const pill = useRef<SVGGElement>(null);
+  const roll = useRef<SVGGElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const dots = useRef<(SVGGElement | null)[]>([]);
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const { min, max, ticks } = extent(series, false, from === "auto" && !area);
   const { full, axis } = formats(format, formatValue);
@@ -95,11 +107,12 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const steps = (times ?? []).slice(1).map((t, i) => t - times![i]!);
   const usual = [...steps].sort((a, b) => a - b)[Math.floor(steps.length / 2)] ?? 0;
 
+  const xs = Array.from({ length: count }, (_, i) => x(i));
   const onPoint = (e: PointerEvent<SVGSVGElement>): void => {
     if (count < 1) return;
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
-    let near = 0;
-    for (let i = 1; i < count; i++) if (Math.abs(x(i) - px) < Math.abs(x(near) - px)) near = i;
+    const left = indexBefore(xs, px);
+    const near = left + 1 < count && xs[left + 1]! - px < px - xs[left]! ? left + 1 : left;
     setHover(near);
   };
 
@@ -130,11 +143,85 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const showPeak = peak && best >= 0 && !placed.some((n) => Math.abs(x(n.i) - x(best)) < 64);
 
   const active = hover !== null && hover < count ? hover : null;
-  const pill = active !== null ? (names?.[active]?.replace(/^\w{3}, /, "") ?? "") : "";
-  const pillWidth = textWidth(pill) + 16;
+  if (active !== null && active !== last) setLast(active);
+  const shown = active ?? (last !== null && last < count ? last : null);
+  const short = names?.map((n) => n.replace(/^\w{3}, /, ""));
+  const rolls = count <= ROLL_MAX;
+  const pillWidth = Math.max(0, ...(short ?? []).map(textWidth)) + 16;
   const against = toned.find((s) => s.compare);
-  const [is, was] = active !== null && current.length === 1 && against ? [current[0]!.values[active], against.values[active]] : [];
-  const isOpen = active === open && partial;
+  const [is, was] = shown !== null && current.length === 1 && against ? [current[0]!.values[shown], against.values[shown]] : [];
+  const isOpen = shown === open && partial;
+
+  // Each series as it is drawn: unbroken runs, the dotted steps over absent dates, and the last, unfinished step.
+  const shapes = toned.map((s) => {
+    const runs: [number, number][][] = [];
+    const bridges: [number, number][][] = [];
+    let run: [number, number][] = [];
+    for (let i = 0; i < (s.compare ? count : open); i++) {
+      const v = s.values[i];
+      const jump = i > 0 && steps[i - 1]! > usual * 1.5;
+      if ((!isValue(v) || jump) && run.length) {
+        if (isValue(v)) bridges.push([run[run.length - 1]!, [x(i), y(v)]]);
+        runs.push(run);
+        run = [];
+      }
+      if (isValue(v)) run.push([x(i), y(v)]);
+    }
+    if (run.length) runs.push(run);
+    const [tail, before] = [s.values[open], s.values[open - 1]];
+    const end: [number, number] | null = !s.compare && open < count && isValue(tail) ? [x(open), y(tail)] : null;
+    return { runs, bridges, end, step: end && isValue(before) ? ([[x(open - 1), y(before)], end] as [number, number][]) : null, at: lineAt(end ? [...runs, [end]] : runs, smooth) };
+  });
+
+  const on = active !== null;
+  const atX = active === null ? 0 : xs[active]!;
+  useGlide(on ? { cursor: atX, panel: readoutLeft(atX, width) } : null, (now) => {
+    place(cursor.current, now.cursor);
+    place(spot.current, now.cursor);
+    place(panel.current, now.panel);
+    shapes.forEach((shape, k) => place(dots.current[k], now.cursor, shape.at(now.cursor)));
+    place(pill.current, Math.min(width - pillWidth, Math.max(0, now.cursor - pillWidth / 2)), height - 23);
+    if (rolls && count > 1) {
+      const i = Math.min(count - 2, indexBefore(xs, now.cursor));
+      place(roll.current, 0, -PILL * Math.min(count - 1, Math.max(0, i + (now.cursor - xs[i]!) / (xs[i + 1]! - xs[i]! || 1))));
+    } else place(roll.current, 0, 0);
+  });
+
+  const lineOf = (k: number, quiet = false) => {
+    const { runs, bridges, step } = shapes[k]!;
+    const s = toned[k]!;
+    return (
+      <>
+        {runs.map((points, r) => points.length > 1 && <path key={r} className="z-chart__line" data-kind={s.compare ? "compare" : undefined} d={linePath(points, smooth)} />)}
+        {!quiet && bridges.map((points, r) => <path key={`b${r}`} className="z-chart__line" data-kind="bridge" d={linePath(points, false)} />)}
+        {step && <path className="z-chart__line" data-kind="partial" d={linePath(step, false)} />}
+      </>
+    );
+  };
+  // The comparison goes underneath: it is the background the current line is read against.
+  const order = [...toned.keys()].sort((a, b) => Number(!!toned[b]!.compare) - Number(!!toned[a]!.compare));
+  // Moving the cursor re-renders this component; the drawing itself does not change, so React can skip it.
+  const drawing = useMemo(
+    () =>
+      order.map((k) => {
+        const s = toned[k]!;
+        const { runs, end, step } = shapes[k]!;
+        const filled = area && s.tone !== "neutral" && !s.compare;
+        return (
+          <g key={s.name} className="z-chart__draw" data-tone={s.tone}>
+            {filled && runs.map((points, r) => points.length > 1 && <path key={r} className="z-chart__area" fill={`url(#${id}-${k})`} d={areaPath(points, baseline, smooth)} />)}
+            {filled && step && <path className="z-chart__area" data-kind="partial" fill={`url(#${id}-${k})`} d={areaPath(step, baseline, false)} />}
+            <g className="z-chart__strokes" data-tone={s.tone}>{lineOf(k)}</g>
+            {/* A value with a gap on both sides has no line to belong to, so it is drawn as a dot. */}
+            {runs.map((points, r) => points.length === 1 && <circle key={`d${r}`} data-tone={s.tone} cx={points[0]![0]} cy={points[0]![1]} r={3} />)}
+            {end && <circle data-tone={s.tone} data-open="" cx={end[0]} cy={end[1]} r={3.5} />}
+          </g>
+        );
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- everything the drawing is made from comes down to these
+    [series, labels, dates, width, height, area, curve, from, partial, showAxis, endLabels, notes, format, formatValue, id],
+  );
+  const spotWidth = Math.max(72, (inner / Math.max(1, count - 1)) * 2);
 
   return (
     <div ref={mergeRefs(ref, box)} role="group" className={cx("z-chart", className)} data-kind="line" {...rest}>
@@ -160,6 +247,24 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
                     <stop className="z-chart__fade" data-at="bottom" offset="1" />
                   </linearGradient>
                 ))}
+              {shown !== null && (
+                <>
+                  <linearGradient id={`${id}-soft`} gradientUnits="userSpaceOnUse" x1={-spotWidth / 2} x2={spotWidth / 2} y1="0" y2="0">
+                    <stop offset="0" stopOpacity="0" />
+                    <stop offset="0.3" />
+                    <stop offset="0.7" />
+                    <stop offset="1" stopOpacity="0" />
+                  </linearGradient>
+                  <mask className="z-chart__mask" id={`${id}-spot`} maskUnits="userSpaceOnUse" x="0" y="-12" width={width} height={height + 24}>
+                    <rect ref={spot} x={-spotWidth / 2} y="-12" width={spotWidth} height={height + 24} fill={`url(#${id}-soft)`} />
+                  </mask>
+                  <linearGradient id={`${id}-hair`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={frame.top} y2={height - frame.bottom}>
+                    <stop className="z-chart__hair" offset="0" stopOpacity="0" />
+                    <stop className="z-chart__hair" offset="0.2" />
+                    <stop className="z-chart__hair" offset="1" />
+                  </linearGradient>
+                </>
+              )}
               {holes.length > 0 && (
                 <pattern id={`${id}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                   <line className="z-chart__hatch" x1="0" x2="0" y1="0" y2="6" />
@@ -175,8 +280,8 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
               ))}
             {showAxis &&
               // The date under the cursor replaces the ones it would touch.
-              xTicks.filter((t) => active === null || Math.abs(t.x - x(active)) > pillWidth / 2 + 24).map((t) => (
-                <text key={`x${t.x}`} className="z-chart__tick" x={t.x} y={height - 8} textAnchor={t.x - frame.left < 12 ? "start" : width - frame.right - t.x < 12 ? "end" : "middle"}>
+              xTicks.map((t) => (
+                <text key={`x${t.x}`} className="z-chart__tick" data-under={(active !== null && Math.abs(t.x - atX) <= pillWidth / 2 + 24) || undefined} x={t.x} y={height - 8} textAnchor={t.x - frame.left < 12 ? "start" : width - frame.right - t.x < 12 ? "end" : "middle"}>
                   {t.label}
                 </text>
               ))}
@@ -193,52 +298,15 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
                 </g>
               );
             })}
-            {/* The comparison goes underneath: it is the background the current line is read against. */}
-            {[...toned.keys()].sort((a, b) => Number(!!toned[b]!.compare) - Number(!!toned[a]!.compare)).map((k) => {
-              const s = toned[k]!;
-              const end = s.compare ? count : open;
-              const runs: [number, number][][] = [];
-              const bridges: [number, number][][] = [];
-              let run: [number, number][] = [];
-              for (let i = 0; i < end; i++) {
-                const v = s.values[i];
-                const jump = i > 0 && steps[i - 1]! > usual * 1.5;
-                if ((!isValue(v) || jump) && run.length) {
-                  if (isValue(v)) bridges.push([run[run.length - 1]!, [x(i), y(v)]]);
-                  runs.push(run);
-                  run = [];
-                }
-                if (isValue(v)) run.push([x(i), y(v)]);
-              }
-              if (run.length) runs.push(run);
-              const tail = s.values[open];
-              const before = s.values[open - 1];
-              return (
-                <g key={s.name} className="z-chart__draw" data-tone={s.tone}>
-                  {runs.map((points, r) =>
-                    // A value with a gap on both sides has no line to belong to, so it is drawn as a dot.
-                    points.length === 1 ? (
-                      <circle key={r} data-tone={s.tone} cx={points[0]![0]} cy={points[0]![1]} r={3} />
-                    ) : (
-                      <g key={r} data-tone={s.tone}>
-                        {area && s.tone !== "neutral" && !s.compare && <path className="z-chart__area" fill={`url(#${id}-${k})`} d={areaPath(points, baseline, smooth)} />}
-                        <path className="z-chart__line" data-kind={s.compare ? "compare" : undefined} d={linePath(points, smooth)} />
-                      </g>
-                    ),
-                  )}
-                  {bridges.map((points, r) => (
-                    <path key={`b${r}`} className="z-chart__line" data-kind="bridge" d={linePath(points, false)} />
-                  ))}
-                  {!s.compare && open < count && isValue(tail) && (
-                    <>
-                      {area && s.tone !== "neutral" && isValue(before) && <path className="z-chart__area" data-kind="partial" fill={`url(#${id}-${k})`} d={areaPath([[x(open - 1), y(before)], [x(open), y(tail)]], baseline, false)} />}
-                      {isValue(before) && <path className="z-chart__line" data-kind="partial" d={linePath([[x(open - 1), y(before)], [x(open), y(tail)]], false)} />}
-                      <circle data-tone={s.tone} data-open="" cx={x(open)} cy={y(tail)} r={3.5} />
-                    </>
-                  )}
-                </g>
-              );
-            })}
+            {drawing}
+            {shown !== null && (
+              // The same lines again, seen only near the cursor: the rest of the chart steps back around it.
+              <g className="z-chart__spot" data-on={on || undefined} mask={`url(#${id}-spot)`}>
+                {order.map((k) => (
+                  <g key={toned[k]!.name} data-tone={toned[k]!.tone}>{lineOf(k, true)}</g>
+                ))}
+              </g>
+            )}
             <g className="z-chart__notes">
               {placed.map((n) => (
                 <g key={n.at}>
@@ -253,7 +321,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
                 </g>
               ))}
               {showPeak && (
-                <g>
+                <g className="z-chart__peak" data-under={active === best || undefined}>
                   <circle data-tone={lead!.tone} data-open="" cx={x(best)} cy={y(lead!.values[best]!)} r={4} />
                   <text className="z-chart__note" x={Math.min(width - frame.right - 24, Math.max(frame.left + 24, x(best)))} y={y(lead!.values[best]!) - 12} textAnchor="middle">
                     {full(lead!.values[best]!)}
@@ -269,27 +337,38 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
                   ),
                 )}
             </g>
-            {active !== null && (
-              <g className="z-chart__cursor">
-                <line x1={x(active)} x2={x(active)} y1={frame.top} y2={height - frame.bottom} />
-                {toned.map((s) => isValue(s.values[active]) && <circle key={s.name} data-tone={s.tone} cx={x(active)} cy={y(s.values[active]!)} r={s.compare ? 3.5 : 4.5} />)}
-                {showAxis && pill && (
-                  <g className="z-chart__pill" transform={`translate(${Math.min(width - pillWidth, Math.max(0, x(active) - pillWidth / 2)).toFixed(1)} ${height - 23})`}>
-                    <rect width={pillWidth} height={21} rx={4} />
-                    <text x={pillWidth / 2} y={14.5} textAnchor="middle">
-                      {pill}
-                    </text>
+            {shown !== null && (
+              <g className="z-chart__cursor" data-on={on || undefined}>
+                <rect ref={cursor} x={-0.5} y={frame.top} width={1} height={Math.max(0, height - frame.top - frame.bottom)} fill={`url(#${id}-hair)`} />
+                {toned.map((s, k) => (
+                  <g key={s.name} ref={(el) => void (dots.current[k] = el)} className="z-chart__dot" data-tone={s.tone} data-off={!isValue(s.values[shown]) || undefined}>
+                    {!s.compare && <circle className="z-chart__halo" r={10} />}
+                    <circle data-tone={s.tone} r={s.compare ? 3.5 : 4.5} />
+                  </g>
+                ))}
+                {showAxis && short && (
+                  <g ref={pill} className="z-chart__pill">
+                    <rect width={pillWidth} height={PILL} rx={4} />
+                    <svg width={pillWidth} height={PILL} overflow="hidden">
+                      <g ref={roll}>
+                        {(rolls ? short : [short[shown]!]).map((text, i) => (
+                          <text key={i} x={pillWidth / 2} y={i * PILL + 14.5} textAnchor="middle">
+                            {text}
+                          </text>
+                        ))}
+                      </g>
+                    </svg>
                   </g>
                 )}
               </g>
             )}
           </svg>
         </div>
-        {active !== null && (
-          <div className="z-chart__readout" data-above={readoutAbove(x(active), width) || undefined} style={{ left: readoutLeft(x(active), width) }}>
-            {names?.[active] && (
+        {shown !== null && (
+          <div ref={panel} className="z-chart__readout" data-on={on || undefined} data-above={readoutAbove(xs[shown]!, width) || undefined} aria-hidden="true">
+            {names?.[shown] && (
               <span className="z-chart__readout-label">
-                {names[active]}
+                {names[shown]}
                 {isOpen && <span className="z-chart__readout-tag">so far</span>}
               </span>
             )}
@@ -297,7 +376,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
               <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
                 <span className="z-chart__swatch" />
                 <span>{s.name}</span>
-                <strong>{formatOrMissing(s.values[active], full)}</strong>
+                <strong>{formatOrMissing(s.values[shown], full)}</strong>
               </span>
             ))}
             {/* A period still running is not compared with a whole one. */}
