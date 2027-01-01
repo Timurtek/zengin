@@ -1,0 +1,25 @@
+# Derived by @zenginui/adapter-shadcn. Definitions live in ./zengin; regenerate with: zengin init --from shadcn --force
+system:
+  package: "@/components/ui"
+  version: "0.0.0"
+  definitions: ./zengin
+  sources: ["@/components/ui/*"]
+
+scope:
+  include: ["app/**/*.{ts,tsx,css}", "src/**/*.{ts,tsx,css}", "components/**/*.{ts,tsx,css}", "lib/**/*.{ts,tsx}", "styles/**/*.css"]
+  exclude: ["**/node_modules/**", "**/*.test.{ts,tsx}", "**/*.stories.{ts,tsx}"]
+  foundations: ["src/**/*.css"]
+  ownership: ["src/components/ui/**"]
+
+classes:
+  tailwind: true
+  css: ["src/index.css"]          # @custom-variant and @utility rules the class compiler must know
+
+rules:
+  color-literal: { severity: error, allow: semantic }
+  spacing-literal: error
+  token-reference: error
+  unknown-prop: error
+  unknown-prop-value: error
+  classname-policy: warn      # shadcn projects use className freely; tighten per component in components.json
+  component-substitution: error

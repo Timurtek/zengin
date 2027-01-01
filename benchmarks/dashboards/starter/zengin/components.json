@@ -1,0 +1,424 @@
+[
+  {
+    "name": "Badge",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/badge",
+      "name": "Badge"
+    },
+    "extends": "span",
+    "props": {
+      "variant": {
+        "type": "enum",
+        "values": [
+          "default",
+          "secondary",
+          "destructive",
+          "outline",
+          "ghost",
+          "link"
+        ],
+        "default": "default"
+      },
+      "asChild": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display"
+      ]
+    },
+    "owns": {
+      "height": null,
+      "border-radius": null,
+      "border-color": null,
+      "padding": null,
+      "font": null,
+      "background-color": "variant",
+      "color": "variant"
+    }
+  },
+  {
+    "name": "Button",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/button",
+      "name": "Button"
+    },
+    "replaces": [
+      "button",
+      "@headlessui/react#Button"
+    ],
+    "extends": "button",
+    "props": {
+      "variant": {
+        "type": "enum",
+        "values": [
+          "default",
+          "outline",
+          "secondary",
+          "ghost",
+          "destructive",
+          "link"
+        ],
+        "default": "default"
+      },
+      "size": {
+        "type": "enum",
+        "values": [
+          "default",
+          "xs",
+          "sm",
+          "lg",
+          "icon",
+          "icon-xs",
+          "icon-sm",
+          "icon-lg"
+        ],
+        "default": "default"
+      },
+      "asChild": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "border-radius": null,
+      "border-color": null,
+      "background-color": null,
+      "font": null,
+      "color": "variant",
+      "height": "size",
+      "padding": "size"
+    }
+  },
+  {
+    "name": "Card",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/card",
+      "name": "Card"
+    },
+    "extends": "div",
+    "props": {
+      "size": {
+        "type": "enum",
+        "values": [
+          "default",
+          "sm"
+        ],
+        "default": "default"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "slots": [
+      "Header",
+      "Footer",
+      "Title",
+      "Action",
+      "Description",
+      "Content"
+    ]
+  },
+  {
+    "name": "ChartConfig",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/chart",
+      "name": "ChartConfig"
+    },
+    "props": {},
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    }
+  },
+  {
+    "name": "Select",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/select",
+      "name": "Select"
+    },
+    "replaces": [
+      "select",
+      "@radix-ui/react-select#*",
+      "radix-ui#Select",
+      "@headlessui/react#Select",
+      "@headlessui/react#Listbox"
+    ],
+    "extends": "select",
+    "props": {
+      "value": {
+        "type": "string"
+      },
+      "defaultValue": {
+        "type": "string"
+      },
+      "onValueChange": {
+        "type": "function"
+      },
+      "open": {
+        "type": "boolean"
+      },
+      "defaultOpen": {
+        "type": "boolean"
+      },
+      "onOpenChange": {
+        "type": "function"
+      },
+      "disabled": {
+        "type": "boolean"
+      },
+      "required": {
+        "type": "boolean"
+      },
+      "name": {
+        "type": "string"
+      },
+      "asChild": {
+        "type": "boolean",
+        "default": false
+      }
+    },
+    "className": {
+      "allow": []
+    },
+    "slots": [
+      "Content",
+      "Group",
+      "Item",
+      "Label",
+      "ScrollDownButton",
+      "ScrollUpButton",
+      "Separator",
+      "Trigger",
+      "Value"
+    ]
+  },
+  {
+    "name": "Separator",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/separator",
+      "name": "Separator"
+    },
+    "replaces": [
+      "hr",
+      "@radix-ui/react-separator#*",
+      "radix-ui#Separator"
+    ],
+    "props": {
+      "orientation": {
+        "type": "enum",
+        "values": [
+          "horizontal",
+          "vertical"
+        ],
+        "default": "horizontal"
+      },
+      "decorative": {
+        "type": "boolean"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    }
+  },
+  {
+    "name": "Skeleton",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/skeleton",
+      "name": "Skeleton"
+    },
+    "extends": "div",
+    "props": {},
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    }
+  },
+  {
+    "name": "Table",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/table",
+      "name": "Table"
+    },
+    "replaces": [
+      "table"
+    ],
+    "extends": "table",
+    "props": {},
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "slots": [
+      "Header",
+      "Body",
+      "Footer",
+      "Head",
+      "Row",
+      "Cell",
+      "Caption"
+    ]
+  },
+  {
+    "name": "Tabs",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/tabs",
+      "name": "Tabs"
+    },
+    "replaces": [
+      "@radix-ui/react-tabs#*",
+      "radix-ui#Tabs",
+      "@headlessui/react#Tabs",
+      "@headlessui/react#TabGroup"
+    ],
+    "props": {
+      "value": {
+        "type": "string"
+      },
+      "defaultValue": {
+        "type": "string"
+      },
+      "onValueChange": {
+        "type": "function"
+      },
+      "orientation": {
+        "type": "enum",
+        "values": [
+          "horizontal",
+          "vertical"
+        ],
+        "default": "horizontal"
+      },
+      "activationMode": {
+        "type": "enum",
+        "values": [
+          "automatic",
+          "manual"
+        ]
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "slots": [
+      "List",
+      "Trigger",
+      "Content"
+    ]
+  },
+  {
+    "name": "Tooltip",
+    "since": "0.0.0",
+    "export": {
+      "from": "@/components/ui/tooltip",
+      "name": "Tooltip"
+    },
+    "replaces": [
+      "@radix-ui/react-tooltip#*",
+      "radix-ui#Tooltip"
+    ],
+    "props": {
+      "open": {
+        "type": "boolean"
+      },
+      "defaultOpen": {
+        "type": "boolean"
+      },
+      "onOpenChange": {
+        "type": "function"
+      },
+      "delayDuration": {
+        "type": "number"
+      },
+      "disableHoverableContent": {
+        "type": "boolean"
+      }
+    },
+    "className": {
+      "allow": []
+    },
+    "slots": [
+      "Content",
+      "Provider",
+      "Trigger"
+    ]
+  }
+]
