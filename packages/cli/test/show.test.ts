@@ -1,0 +1,87 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+// The built command, as people run it: the page is bundled, and a handle left open would hang the process.
+const BIN = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+let dir: string;
+beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "zengin-show-"))));
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+const put = (name: string, text: string): void => writeFileSync(join(dir, name), text);
+const read = (name: string): string => readFileSync(join(dir, name), "utf8");
+function show(...args: string[]) {
+  const r = spawnSync(process.execPath, [BIN, "show", ...args], { cwd: dir, encoding: "utf8", timeout: 15_000, env: { ...process.env, ZENGIN_TELEMETRY: "0", DO_NOT_TRACK: "1" } });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+const SALES = "date,region,revenue,price\n" + Array.from({ length: 12 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")},${i % 3 ? "North" : "South"},$${i + 1}.50,${i + 2}`).join("\n");
+
+describe("zengin show", () => {
+  it("writes a page that needs nothing else, with the total of the rows", () => {
+    put("sales.csv", SALES);
+    const r = show("sales.csv");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(r.out).toContain("Revenue by day, as a line");
+    expect(r.out).toContain("Total: $84.00 from 12 rows.");
+    const html = read("sales.chart.html");
+    expect(html).toContain('<svg class="z-chart__svg"');
+    expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)=/);
+  });
+
+  it("refuses a misleading chart with exit 1, the reason and the fix, and writes nothing", () => {
+    put("sales.csv", SALES);
+    const r = show("sales.csv", "--measure", "price", "--agg", "sum", "--by", "region");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("Refused (sum-of-average) at views[0].agg");
+    expect(r.out).toContain("Fix:");
+    expect(existsSync(join(dir, "sales.chart.html"))).toBe(false);
+  });
+
+  it("says so when the numbers are fine but the chart cannot be drawn yet", () => {
+    put("sales.csv", SALES);
+    expect(show("sales.csv", "--chart", "donut", "--by", "region")).toMatchObject({ code: 1, out: expect.stringContaining("not-drawn-yet") });
+  });
+
+  it("gives an agent everything as JSON and leaves the disk alone", () => {
+    put("sales.csv", SALES);
+    const r = show("sales.csv", "--by", "region", "--json");
+    const j = JSON.parse(r.out);
+    expect(j).toMatchObject({ ok: true, rows: 12, chart: { chart: "bar", labels: ["North", "South"], total: 84 } });
+    expect(JSON.stringify(j.fields)).not.toContain("2026-01-01");
+    expect(existsSync(join(dir, "sales.chart.html"))).toBe(false);
+  });
+
+  it("does not overwrite a file it did not write", () => {
+    put("sales.csv", SALES);
+    put("mine.html", "mine");
+    expect(show("sales.csv", "--out", "mine.html")).toMatchObject({ code: 2, err: expect.stringContaining("not written by zengin show") });
+    expect(read("mine.html")).toBe("mine");
+    expect([show("sales.csv").code, show("sales.csv").code]).toEqual([0, 0]);
+  });
+
+  it("wears the project's brand, unless told not to", () => {
+    put("sales.csv", SALES);
+    mkdirSync(join(dir, "src/theme"), { recursive: true });
+    put("src/theme/brand.css", ":root { --color-primary: #123456; }");
+    show("sales.csv");
+    expect(read("sales.chart.html")).toContain("#123456");
+    show("sales.csv", "--no-brand");
+    expect(read("sales.chart.html")).not.toContain("#123456");
+  });
+
+  it("keeps markup in a table as text", () => {
+    const bad = "</script><script>alert(1)</script>";
+    put("x.csv", `name,revenue\n${bad},5\nB,3`);
+    expect(show("x.csv", "--by", "name").code).toBe(0);
+    expect(read("x.chart.html")).not.toContain("<script>alert");
+  });
+
+  it("reads JSON rows, and the same settings from a spec", () => {
+    put("rows.json", JSON.stringify([{ region: "A", revenue: 5 }, { region: "B", revenue: 7 }, { region: "A", revenue: 4 }]));
+    put("chart.json", JSON.stringify({ source: "rows.json", fields: { revenue: { kind: "money", currency: "EUR" } }, views: [{ measure: "revenue", by: "region" }] }));
+    expect(JSON.parse(show("--spec", "chart.json", "--json").out).chart).toMatchObject({ labels: ["A", "B"], format: { currency: "EUR" }, total: 16 });
+  });
+});

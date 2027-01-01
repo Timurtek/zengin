@@ -11,6 +11,7 @@ import { runDoctor } from "./doctor.js";
 import { init, initFromClaudeDesign, initFromPackage, initFromShadcn } from "./init.js";
 import { historyPath, renderRollup, runReport, runRollup } from "./report.js";
 import { runAdd, runBrand, runCreate, runFigma, runFonts, runIcons, runMock, runUpgrade, runRegistryBuild, runTheme, runTokens, type ScaffoldOptions } from "./scaffold.js";
+import { runShow, type ShowOptions } from "./show.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const HELP = `zengin: design-system conformance, enforceable.
@@ -38,6 +39,7 @@ Usage:
   zengin brand --name <name>          a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
   zengin tokens                       zengin/tokens*.json to src/styles/generated/tokens.css
   zengin mock <presets...>            typed, seeded mock data modules into src/mock (users, customers, invoices, ...)
+  zengin show <table.csv>             one chart from a CSV or JSON table, chosen by fixed rules, as a page that opens anywhere
   zengin figma export                 tokens to a Figma Variables payload (figma/variables.json)
   zengin figma import <local.json>    variables exported from Figma back into the token files, with a report
   zengin figma connect                Code Connect files from zengin/components.json
@@ -95,6 +97,26 @@ Mock options:
   --seed <n>            a different draw of the same data
   --out <dir>           where the modules go (default: src/mock)
 
+Show options:
+  --measure <column>    what to measure (default: the amount the table is most likely about)
+  --by <column>         what to go by: a date, or a column of names
+  --split <column>      one line or bar for each value of this column, five at most
+  --chart <name>        stat | line | area | bar | table (default: the one that fits)
+  --agg <how>           sum | average | latest | min | max | rows | distinct (default: what the column allows)
+  --grain <period>      day | week | month | quarter | year
+  --stacked             with --split: one bar per name, in parts
+  --limit <n>           names shown before the rest become Other (default: 10)
+  --range <range>       last-30-days, or any number of days
+  --compare             against the same number of days before; needs --range
+  --as-of <day>         the day the data was taken, which is not over yet
+  --where <col=value>   only these rows; repeatable
+  --currency <code>     the currency of amounts that do not say, such as USD
+  --spec <json>         all of this from a file, with what the columns mean under "fields"
+  --brand <file>        the brand to wear (default: src/theme/brand.css when it exists); --no-brand for none
+  --out <file>          where the page goes (default: <table>.chart.html)
+  --json                what was read, chosen and computed, as JSON; writes a page only with --out
+  Exits 1 when the chart would mislead, with the reason and the fix.
+
 Figma options:
   --collection <name>   the variable collection (default: Zengin)
   --brand <file>        export and import: the project's brand file (default: src/theme/brand.css, read when it exists)
@@ -145,7 +167,7 @@ Exit codes: 0 clean or below --fail-on, 1 violations at or above --fail-on, 2 us
 `;
 
 interface Parsed {
-  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "agents" | "help" | "version";
+  command: "check" | "explain" | "init" | "define" | "doctor" | "report" | "rollup" | "audit" | "create" | "add" | "tokens" | "registry" | "theme" | "fonts" | "icons" | "upgrade" | "brand" | "figma" | "mock" | "telemetry" | "agents" | "show" | "help" | "version";
   positional: string[];
   check: CheckOptions;
   init: { from?: string; dir?: string; force: boolean; tokens: string[] };
@@ -154,6 +176,7 @@ interface Parsed {
   scaffold: ScaffoldOptions;
   doctor: { fix: boolean };
   audit: { cap?: number };
+  show: ShowOptions;
 }
 
 export function parseArgs(argv: string[], cwd: string): Parsed {
@@ -169,6 +192,7 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
   const scaffold: ScaffoldOptions = { storybook: true, force: false, list: false, write: false };
   const doctor: Parsed["doctor"] = { fix: false };
   const audit: Parsed["audit"] = {};
+  const show: ShowOptions = { view: {}, where: [] };
   let rawFormat: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
@@ -178,8 +202,9 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
       if (v === undefined) throw new Error(`${a} needs a value`);
       return v;
     };
+    if (command === "show" && a.startsWith("--") && showOption(show, a, value)) continue;
     if (!a.startsWith("-") && !command) {
-      if (a === "check" || a === "explain" || a === "init" || a === "define" || a === "doctor" || a === "report" || a === "rollup" || a === "audit" || a === "create" || a === "add" || a === "tokens" || a === "registry" || a === "theme" || a === "fonts" || a === "icons" || a === "upgrade" || a === "brand" || a === "figma" || a === "mock" || a === "telemetry" || a === "agents" || a === "help") command = a;
+      if (a === "check" || a === "explain" || a === "init" || a === "define" || a === "doctor" || a === "report" || a === "rollup" || a === "audit" || a === "create" || a === "add" || a === "tokens" || a === "registry" || a === "theme" || a === "fonts" || a === "icons" || a === "upgrade" || a === "brand" || a === "figma" || a === "mock" || a === "telemetry" || a === "agents" || a === "show" || a === "help") command = a;
       else {
         command = "check";
         positional.push(a);
@@ -288,10 +313,30 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
     }
   }
   // `zengin init --help` is help for init: the command it came with is the topic, as `zengin help init` names it
-  if (wantsHelp) return { command: "help", positional: command && command !== "help" ? [command] : positional.slice(0, 1), check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
-  if (wantsVersion) return { command: "version", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
+  if (wantsHelp) return { command: "help", positional: command && command !== "help" ? [command] : positional.slice(0, 1), check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit, show };
+  if (wantsVersion) return { command: "version", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit, show };
   if (initOpts.from && !["shadcn", "package", "claude-design"].includes(initOpts.from)) throw new Error(`--from supports "shadcn", "claude-design" and "package <name>" (got ${initOpts.from}).`);
-  return { command: command ?? "check", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit };
+  return { command: command ?? "check", positional, check, init: initOpts, report: reportOpts, rollup: rollupOpts, scaffold, doctor, audit, show };
+}
+
+/** The options only `show` has. Its own table, so --range and --by mean nothing to the other commands. */
+function showOption(show: ShowOptions, arg: string, next: () => string): boolean {
+  const eq = arg.indexOf("=");
+  const name = eq < 0 ? arg : arg.slice(0, eq);
+  const value = (): string => (eq < 0 ? next() : arg.slice(eq + 1));
+  const view = show.view as Record<string, unknown>;
+  if (["--measure", "--by", "--split", "--chart", "--agg", "--grain"].includes(name)) view[name.slice(2)] = value();
+  else if (name === "--limit") view["limit"] = asInt(value(), "--limit");
+  else if (name === "--stacked") view["stacked"] = true;
+  else if (name === "--range") show.range = value();
+  else if (name === "--compare") show.compare = true;
+  else if (name === "--as-of") show.asOf = value();
+  else if (name === "--where") show.where.push(value());
+  else if (name === "--currency") show.currency = value().toUpperCase();
+  else if (name === "--spec") show.spec = value();
+  else if (name === "--json") show.json = true;
+  else return false;
+  return true;
 }
 
 function asRadius(s: string): "sharp" | "soft" | "round" {
@@ -462,6 +507,13 @@ async function main(): Promise<void> {
     case "mock":
       process.stdout.write(runMock(parsed.positional, parsed.scaffold, process.cwd()) + "\n");
       return;
+    case "show": {
+      const { out, force, brandCss, noBrand, dir } = parsed.scaffold;
+      const result = await runShow(parsed.positional[0], { ...parsed.show, out, force, brandCss, noBrand, dir }, process.cwd());
+      process.stdout.write(result.text + "\n");
+      process.exitCode = result.exitCode;
+      return;
+    }
     case "figma":
       process.stdout.write(runFigma(parsed.positional[0], parsed.positional.slice(1), parsed.scaffold, process.cwd()) + "\n");
       return;

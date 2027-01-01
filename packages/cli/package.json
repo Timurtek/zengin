@@ -35,13 +35,14 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json && node scripts/build-show.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p show/tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@zenginui/adapter-css": "workspace:*",
     "@zenginui/adapter-shadcn": "workspace:*",
+    "@zenginui/data": "workspace:*",
     "@zenginui/engine": "workspace:*",
     "@zenginui/figma": "workspace:*",
     "@zenginui/mock": "workspace:*",
@@ -52,6 +53,12 @@
   "devDependencies": {
     "@types/node": "^22",
     "@types/picomatch": "^4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@zenginui/ui": "workspace:*",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "typescript": "^5.9.2",
     "vitest": "^5.0.0"
   }

@@ -1,0 +1,51 @@
+# @zenginui/data
+
+A table in, the numbers for an honest chart out. Fixed rules, no model, no dependencies and no interface code.
+
+```ts
+import { build, readTable, recommend } from "@zenginui/data";
+
+const table = readTable(csvText, { fields: { revenue: { kind: "money", currency: "USD" } } });
+table.fields;      // what each column means
+table.notices;     // every doubt, with the line and the fix
+
+recommend(table);  // charts that fit, best first, with reasons
+
+const { ok, problems, charts } = build({ range: "last-30-days", views: [{ measure: "revenue", by: "date" }] }, table);
+```
+
+`readTable` takes CSV text or a list of objects, and throws a `DataError` with a `code` and a `fix` when it cannot read one. `build` does not throw: look at `ok` and `problems`.
+
+## What a column means
+
+A declared field always wins over a guess. A guess needs the name and the values to agree, and anything uncertain becomes a notice.
+
+| Role | Adds up | Examples |
+|---|---|---|
+| `additive` | across everything | revenue, orders |
+| `snapshot` | across groups, never over time | balance, stock |
+| `average` | never | price, rate, score |
+| `none` | not a number | ids, ZIP codes, names, dates |
+
+A rate whose two parts are in the table is divided after adding up. Declare one with `{ "kind": "ratio", "of": ["revenue", "orders"] }`.
+
+## The spec
+
+Plain JSON: column names and fixed choices, with no code, formulas or markup.
+
+```json
+{
+  "fields": { "revenue": { "kind": "money", "currency": "USD" } },
+  "range": "last-30-days",
+  "compare": "previous-period",
+  "asOf": "2026-12-30",
+  "where": { "channel": "Online store" },
+  "views": [{ "chart": "bar", "measure": "revenue", "by": "product", "limit": 10 }]
+}
+```
+
+`asOf` is the day the data was taken, which is not over yet, so it is left out of comparisons. A comparison covers only the days recorded in both periods.
+
+## What it refuses
+
+Adding up prices, rates or ids; averaging a rate whose parts are known; adding balances over time; two currencies in one total; bars or fills that do not start at zero, or on a log scale; stacks and slices of things that do not add up; a line between names with no order. Each refusal has a `code`, a `path` into the spec and, where there is one, a `fix`.
