@@ -35,6 +35,8 @@ No event carries the copied text. `template` and `theme` are names from the publ
 
 ## Privacy
 
+What visitors are told is the page at `/privacy/` (`examples/marketing-site/site/privacy.tsx`). Change what is sent, the retention period or *Discard client IP data*, and change that page with it.
+
 - **No personal data.** No autocapture, no session recording, no heatmaps, no `identify`, no person profiles (`person_profiles: "never"`), and no properties beyond the ones listed above.
 - **No cookies and no storage.** `persistence: "memory"`, so nothing survives a page load. The site has no consent screen to ask with, so it stores nothing that would need one.
 - **Do Not Track and Global Privacy Control are honoured** before PostHog is loaded. A visitor who sends either one never downloads the library.

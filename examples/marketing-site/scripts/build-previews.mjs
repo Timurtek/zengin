@@ -113,7 +113,7 @@ function writeDocPages(out) {
 
 /** The sitemap is generated because the pages are: a hand-kept list would be wrong the day a page is added. */
 function writeSitemap(docPaths) {
-  const paths = ["/", "/why/", "/docs/", ...docPaths, "/storybook/", "/rollup/"];
+  const paths = ["/", "/why/", "/docs/", ...docPaths, "/storybook/", "/rollup/", "/privacy/"];
   const urls = paths.map((p) => `  <url>\n    <loc>https://zengin.timurtek.com${p}</loc>\n  </url>`).join("\n");
   writeFileSync(join(site, "public", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
   console.log(`wrote public/sitemap.xml: ${paths.length} pages`);

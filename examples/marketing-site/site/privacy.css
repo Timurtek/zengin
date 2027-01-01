@@ -1,0 +1,27 @@
+/* The privacy page's text column: plain headings and paragraphs at a reading width, on the site's tokens. */
+.privacy {
+  display: grid;
+  gap: var(--spacing-4);
+  max-width: 44rem;
+  line-height: var(--leading-normal);
+}
+
+.privacy h2 {
+  margin-top: var(--spacing-8);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.privacy h2:first-child {
+  margin-top: 0;
+}
+
+.privacy ul {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding-left: var(--spacing-5);
+  list-style: disc;
+}
