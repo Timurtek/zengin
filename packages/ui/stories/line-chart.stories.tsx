@@ -12,7 +12,7 @@ const meta = {
   tags: ["autodocs"],
   argTypes: argTypesFor("LineChart"),
   args: { series: [{ name: "Revenue", values: revenue }], labels: DAYS, height: 220, area: true, curve: "smooth", showGrid: true, showAxis: true, "aria-label": "Revenue, last 30 days" },
-  parameters: { docs: { description: { component: `A line chart for values over an ordered axis. Series share one y axis; hovering shows every series' value at the nearest point. Colors come from the tone and series tokens; the arrow keys step through the values. ${classNameAllow("LineChart")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `A line chart for values over an ordered axis. Series share one y axis; hovering shows every series' value at the nearest point. Colors come from the tone and series tokens; the arrow keys step through the values. ${classNameAllow("LineChart")}` } } },
   render: (args) => (
     <div style={{ width: "40rem", maxWidth: "100%" }}>
       <LineChart {...args} />

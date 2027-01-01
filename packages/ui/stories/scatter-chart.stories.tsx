@@ -13,7 +13,7 @@ const meta = {
   tags: ["autodocs"],
   argTypes: argTypesFor("ScatterChart"),
   args: { points: points.map(({ group: _, ...p }) => p), xLabel: "Spend", yLabel: "Orders", xFormat: { currency: "USD" }, yFormat: "number", height: 300, "aria-label": "Orders against spend, by campaign" },
-  parameters: { docs: { description: { component: `Whether two measures move together, one point per row. The pointer picks up the nearest point; the arrow keys walk from left to right. ${classNameAllow("ScatterChart")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `Whether two measures move together, one point per row. The pointer picks up the nearest point; the arrow keys walk from left to right. ${classNameAllow("ScatterChart")}` } } },
 } satisfies Meta<typeof ScatterChart>;
 
 export default meta;

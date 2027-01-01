@@ -10,7 +10,7 @@ const meta = {
   tags: ["autodocs"],
   argTypes: argTypesFor("BarChart"),
   args: { series: [{ name: "Signups", values: [820, 410, 265, 96, 18] }], labels: PLANS, height: 220, showGrid: true, showAxis: true, "aria-label": "Signups by plan, this month" },
-  parameters: { docs: { description: { component: `A bar chart for values by category. Several series draw grouped bars per label; hovering a group shows its values. Colors come from the tone and series tokens; the arrow keys step through the values. ${classNameAllow("BarChart")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `A bar chart for values by category. Several series draw grouped bars per label; hovering a group shows its values. Colors come from the tone and series tokens; the arrow keys step through the values. ${classNameAllow("BarChart")}` } } },
   render: (args) => (
     <div style={{ width: "40rem", maxWidth: "100%" }}>
       <BarChart {...args} />
@@ -43,6 +43,8 @@ export const ManySeries: Story = {
 
 /** `null` draws nothing and reads "No data"; zero keeps a hairline on the baseline. */
 export const MissingValues: Story = {
+  // Shown twice, in light and dark, so the table's name is on the page twice.
+  parameters: { a11y: { config: { rules: [{ id: "landmark-unique", enabled: false }] } } },
   args: { labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], series: [{ name: "Signups", values: [42, null, 0, 38, 51] }], showTable: true, "aria-label": "Signups by day" },
 };
 

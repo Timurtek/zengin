@@ -11,7 +11,7 @@ const meta = {
   tags: ["autodocs"],
   argTypes: argTypesFor("Sparkline"),
   args: { values: up, tone: "primary", height: 32, area: true, "aria-label": "Active users, last 12 weeks" },
-  parameters: { docs: { description: { component: `A word-sized trend line beside a number: the last thirty days of a metric, no axes. Sets data-trend to up, down or flat. ${classNameAllow("Sparkline")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `A word-sized trend line beside a number: the last thirty days of a metric, no axes. Sets data-trend to up, down or flat. ${classNameAllow("Sparkline")}` } } },
   render: (args) => (
     <div style={{ width: "8rem" }}>
       <Sparkline {...args} />

@@ -14,7 +14,7 @@ const meta = {
     size: 200,
     "aria-label": "Revenue by channel, last 30 days",
   },
-  parameters: { docs: { description: { component: `Parts of one whole. Pointing at a part, or the arrow keys, puts it in the middle. Five parts at most; to compare sizes closely, use a BarList. ${classNameAllow("DonutChart")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `Parts of one whole. Pointing at a part, or the arrow keys, puts it in the middle. Five parts at most; to compare sizes closely, use a BarList. ${classNameAllow("DonutChart")}` } } },
 } satisfies Meta<typeof DonutChart>;
 
 export default meta;

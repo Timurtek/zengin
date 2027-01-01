@@ -13,7 +13,7 @@ const meta = {
     format: { currency: "USD" },
     "aria-label": "Revenue by product",
   },
-  parameters: { docs: { description: { component: `Names ranked by a value, with room for long ones. ${classNameAllow("BarList")}` } } },
+  parameters: { theme: "both", docs: { description: { component: `Names ranked by a value, with room for long ones. ${classNameAllow("BarList")}` } } },
   render: (args) => (
     <div style={{ width: "32rem", maxWidth: "100%" }}>
       <BarList {...args} />
