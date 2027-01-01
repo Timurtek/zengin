@@ -38,6 +38,7 @@
   --color-border-strong: #000000;
 
   --color-primary: #FFD400;
+  --color-chart-line: #000000;
   --color-primary-hover: #FFC800;
   --color-primary-active: #F0B800;
   --color-primary-soft: #FFF1A8;
@@ -91,6 +92,7 @@
   --color-border-strong: #FFFCF2;
 
   --color-primary: #FFD400;
+  --color-chart-line: var(--color-primary);
   --color-primary-hover: #FFE14D;
   --color-primary-active: #FFEB80;
   --color-primary-soft: #4A3F00;
@@ -145,6 +147,7 @@
     --color-border-strong: #FFFCF2;
 
     --color-primary: #FFD400;
+  --color-chart-line: var(--color-primary);
     --color-primary-hover: #FFE14D;
     --color-primary-active: #FFEB80;
     --color-primary-soft: #4A3F00;

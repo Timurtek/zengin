@@ -16,6 +16,10 @@
   stroke-width: 1.5;
 }
 
+.z-sparkline__end {
+  fill: currentColor;
+}
+
 /* Tone owns the color; the chart foundation maps data-tone to the tokens. */
 .z-sparkline[data-tone="primary"],
 .z-sparkline[data-tone="success"],

@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type RefObject } from "react";
+import { createElement, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type RefObject } from "react";
 
 /** Tones a series can take. Each maps to a color token in the stylesheet. */
 export type ChartTone = "primary" | "success" | "warning" | "danger" | "neutral";
@@ -12,6 +12,33 @@ export interface Series {
   values: (number | null)[];
   /** A status tone when the series means one (refunds are `danger`), or a series color to pin. */
   tone?: ChartTone | ChartSeriesTone;
+  /** The series the others are measured against, such as the previous period: drawn dashed, quiet and unfilled. */
+  compare?: boolean;
+}
+
+/**
+ * How values read, as plain data, so a chart can be described in JSON. `percent` takes a fraction: 0.12 is 12%.
+ * The axis shortens ($20K); the readout and the table show the value in full ($20,140).
+ */
+export type ValueFormat = "number" | "percent" | { currency: string };
+
+export interface Formats {
+  full: (n: number) => string;
+  axis: (n: number) => string;
+}
+
+/** The two ways a chart writes a value. A `formatValue` function wins over a named format. */
+export function formats(format?: ValueFormat, formatValue?: (n: number) => string): Formats {
+  if (formatValue) return { full: formatValue, axis: formatValue };
+  if (format === undefined) return { full: defaultFormat, axis: defaultFormat };
+  // A fixed locale: the server and the browser have to write the same text.
+  const intl = (o: Intl.NumberFormatOptions) => (n: number) => new Intl.NumberFormat("en-US", o).format(n);
+  if (format === "percent") return { full: intl({ style: "percent", maximumFractionDigits: 1 }), axis: intl({ style: "percent", maximumFractionDigits: 1 }) };
+  if (format === "number") return { full: intl({ maximumFractionDigits: 2 }), axis: intl({ notation: "compact", maximumFractionDigits: 1 }) };
+  const money = { style: "currency", currency: format.currency } as const;
+  const [whole, cents] = [intl({ ...money, maximumFractionDigits: 0 }), intl(money)];
+  const compact = intl({ ...money, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
+  return { full: (n) => (Math.abs(n) >= 1000 || Number.isInteger(n) ? whole(n) : cents(n)), axis: compact };
 }
 
 /** The order untoned series take. Five is what a reader can tell apart; the order is fixed and never repeats. */
@@ -19,7 +46,8 @@ export const SERIES_TONES: (ChartTone | ChartSeriesTone)[] = ["primary", "series
 
 /** Each series with its color: its own tone, else its place in the fixed order. Past the fifth they are neutral. */
 export function toneSeries(series: Series[]): (Series & { tone: ChartTone | ChartSeriesTone })[] {
-  return series.map((s, i) => ({ ...s, tone: s.tone ?? SERIES_TONES[i] ?? "neutral" }));
+  let next = 0;
+  return series.map((s) => ({ ...s, tone: s.tone ?? (s.compare ? "neutral" : (SERIES_TONES[next++] ?? "neutral")) }));
 }
 
 /** A value that can be drawn. `null`, `undefined` and `NaN` are all missing. */
@@ -104,14 +132,21 @@ export function ChartTable({ caption, series, labels, count, format, visible }: 
   );
 }
 
-/** The rendered width of an element, kept current as it resizes, so charts draw at real pixels. */
-export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * The rendered width of an element, kept current as it resizes, so charts draw at real pixels. Until it can be
+ * measured (on a server, in a hidden tab) it is `initial`, so a chart is in the HTML before any script runs.
+ */
+export function useWidth<T extends HTMLElement>(initial = 640): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
+  const [width, setWidth] = useState(initial);
+  useBeforePaint(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setWidth(el.clientWidth);
+    const update = () => {
+      if (el.clientWidth > 0) setWidth(el.clientWidth);
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(update);
@@ -121,13 +156,17 @@ export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number]
   return [ref, width];
 }
 
-/** Lowest and highest values across series, padded to include zero and rounded to a tidy step. */
-export function extent(series: Series[], stacked = false): { min: number; max: number; ticks: number[] } {
+/**
+ * Lowest and highest values across series, rounded to a tidy step. Includes zero unless `float` is set: a bar or
+ * a fill has to start at zero to be true, a bare line does not, and forcing it there flattens small changes.
+ */
+export function extent(series: Series[], stacked = false, float = false): { min: number; max: number; ticks: number[] } {
   const all = stacked
     ? Array.from({ length: Math.max(0, ...series.map((s) => s.values.length)) }, (_, i) => series.map((s) => s.values[i]).filter(isValue)).flatMap((vs) => [vs.filter((v) => v > 0).reduce((a, b) => a + b, 0), vs.filter((v) => v < 0).reduce((a, b) => a + b, 0)])
     : series.flatMap((s) => s.values.filter(isValue));
-  let min = Math.min(0, ...all);
-  let max = Math.max(0, ...all);
+  const floats = float && all.length > 0 && Math.min(...all) !== Math.max(...all);
+  let min = floats ? Math.min(...all) : Math.min(0, ...all);
+  let max = floats ? Math.max(...all) : Math.max(0, ...all);
   if (min === max) max = min + 1;
   const span = max - min;
   const step = niceStep(span / 4);
@@ -162,6 +201,70 @@ export function xAt(frame: Frame, i: number, count: number): number {
 export function yAt(frame: Frame, v: number, min: number, max: number): number {
   const inner = frame.height - frame.top - frame.bottom;
   return frame.top + inner - ((v - min) / (max - min)) * inner;
+}
+
+/** Room for the longest axis label, so "$1,250,000" never runs off the chart. */
+export function axisWidth(labels: string[]): number {
+  return Math.max(28, Math.max(0, ...labels.map((l) => l.length)) * 6.8 + 14);
+}
+
+/** Where the readout sits: beside the cursor, on the other side when it would not fit, never off the chart. */
+export const READOUT_WIDTH = 216;
+export function readoutLeft(x: number, width: number): number {
+  const right = x + 14;
+  return right + READOUT_WIDTH <= width ? right : Math.max(0, Math.min(x - 14 - READOUT_WIDTH, width - READOUT_WIDTH));
+}
+
+/** On a narrow chart no side has room, so the readout would hide the point it describes. It goes above instead. */
+export function readoutAbove(x: number, width: number): boolean {
+  const left = readoutLeft(x, width);
+  return left < x + 8 && left + READOUT_WIDTH > x - 8;
+}
+
+const DAY = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "2026-12-04" as a point in time. Dates are calendar days, read in UTC, so no time zone moves one. */
+export function dayTime(iso: string): number {
+  return Date.parse(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+}
+
+export function dayLabel(time: number, weekday = false): string {
+  const d = new Date(time);
+  return `${weekday ? `${WEEKDAYS[d.getUTCDay()]}, ` : ""}${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+
+/** Ticks on calendar steps (days, Mondays, month starts), as many as fit: dates people recognize, evenly apart. */
+export function timeTicks(from: number, to: number, slots: number): { time: number; label: string }[] {
+  const out: { time: number; label: string }[] = [];
+  const fits = Math.max(2, slots);
+  for (const step of [1, 2, 7, 14]) {
+    if ((to - from) / DAY / step > fits) continue;
+    // 1970-01-05 was a Monday, so weekly ticks land on Mondays.
+    const start = step < 7 ? from : Math.ceil((from - 4 * DAY) / (step * DAY)) * step * DAY + 4 * DAY;
+    for (let t = start; t <= to; t += step * DAY) out.push({ time: t, label: dayLabel(t) });
+    return out;
+  }
+  const first = new Date(from);
+  const months = (to - from) / DAY / 30.4;
+  const every = [1, 2, 3, 6, 12].find((n) => months / n <= fits) ?? 24;
+  for (let m = first.getUTCMonth() + (first.getUTCDate() > 1 ? 1 : 0); ; m += every) {
+    const t = Date.UTC(first.getUTCFullYear(), m, 1);
+    if (t > to) return out;
+    const d = new Date(t);
+    out.push({ time: t, label: d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : MONTHS[d.getUTCMonth()]! });
+  }
+}
+
+/** Labels pushed apart vertically until none overlap, each staying as near its own place as it can. */
+export function spread(ys: number[], gap: number, top: number, bottom: number): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  order.forEach((o, k) => (o.y = Math.max(k ? order[k - 1]!.y + gap : top, o.y)));
+  for (let k = order.length - 1; k >= 0; k--) order[k]!.y = Math.min(k === order.length - 1 ? bottom : order[k + 1]!.y - gap, order[k]!.y);
+  const out = [...ys];
+  for (const o of order) out[o.i] = o.y;
+  return out;
 }
 
 /** The points split where a value is missing, so a line breaks instead of bridging a gap it knows nothing about. */

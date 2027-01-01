@@ -1,5 +1,5 @@
 import { forwardRef, useState, type HTMLAttributes, type MutableRefObject, type Ref } from "react";
-import { axisLabelIndexes, barPath, ChartTable, defaultFormat, describeSeries, extent, formatOrMissing, isValue, plotProps, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series } from "../../internal/chart.js";
+import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, formatOrMissing, formats, isValue, plotProps, readoutAbove, readoutLeft, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 
 export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
@@ -15,24 +15,28 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   showAxis?: boolean;
   /** Show the values as a table under the chart. Assistive tech gets the table either way. */
   showTable?: boolean;
+  /** How values read, as plain data: `"percent"`, `{ currency: "USD" }`. */
+  format?: ValueFormat;
+  /** Formats values with a function, when no named `format` fits. */
   formatValue?: (value: number) => string;
   "aria-label": string;
 }
 
-const FRAME_PAD = { top: 12, right: 8, bottom: 30, left: 44 };
+const FRAME_PAD = { top: 12, right: 8, bottom: 30 };
 /** Past this a bar reads as a block, not a mark. */
 const MAX_BAR = 28;
 
 /** A bar chart for values by category: signups by plan, revenue by region. Hovering a group, or the arrow keys, shows its values. */
 export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarChart(
-  { series, labels, height = 240, stacked = false, showGrid = true, showAxis = true, showTable = false, formatValue = defaultFormat, className, ...rest },
+  { series, labels, height = 240, stacked = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const { min, max, ticks } = extent(series, stacked);
-  const frame: Frame = { width, height, ...(showAxis ? FRAME_PAD : { top: 4, right: 4, bottom: 4, left: 4 }) };
+  const { full, axis } = formats(format, formatValue);
+  const frame: Frame = { width, height, ...(showAxis ? { ...FRAME_PAD, left: axisWidth(ticks.map(axis)) } : { top: 4, right: 4, bottom: 4, left: 4 }) };
   const toned = toneSeries(series);
   const label = rest["aria-label"];
   const inner = width - frame.left - frame.right;
@@ -47,7 +51,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
 
   return (
     <div ref={mergeRefs(ref, box)} role="group" className={cx("z-chart", className)} data-kind="bar" {...rest}>
-      <p className="z-sr-only">{describeSeries(series, formatValue)}</p>
+      <p className="z-sr-only">{describeSeries(series, full)}</p>
       {toned.length > 1 && (
         <ul className="z-chart__legend">
           {toned.map((s) => (
@@ -59,14 +63,13 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         </ul>
       )}
       <div className="z-chart__stage">
-      <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: formatValue })}>
-      {width > 0 && (
+      <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: full })}>
         <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerLeave={() => setHover(null)}>
           {showGrid && ticks.map((t) => <line key={t} className="z-chart__grid" x1={frame.left} x2={width - frame.right} y1={yAt(frame, t, min, max)} y2={yAt(frame, t, min, max)} />)}
           {showAxis &&
             ticks.map((t) => (
               <text key={`y${t}`} className="z-chart__tick" x={frame.left - 8} y={yAt(frame, t, min, max)} textAnchor="end" dominantBaseline="middle">
-                {formatValue(t)}
+                {axis(t)}
               </text>
             ))}
           {Array.from({ length: count }, (_, i) => {
@@ -76,7 +79,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
             let below = 0;
             const last = toned.reduce((n, s, k) => (isValue(s.values[i]) && s.values[i] !== 0 ? k : n), -1);
             return (
-              <g key={i} className="z-chart__group" data-dim={(hover !== null && hover !== i) || undefined} onPointerEnter={() => setHover(i)}>
+              <g key={i} className="z-chart__group" data-dim={(hover !== null && hover !== i) || undefined} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
                 <rect x={frame.left + i * groupWidth} y={frame.top} width={groupWidth} height={height - frame.top - frame.bottom} fill="transparent" />
                 {toned.map((s, k) => {
                   const v = s.values[i];
@@ -105,22 +108,21 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
             );
           })}
         </svg>
-      )}
       </div>
-      {hover !== null && count > 0 && width > 0 && (
-        <div className="z-chart__readout" style={{ left: `${((frame.left + hover * groupWidth + groupWidth / 2) / width) * 100}%` }} data-side={hover >= count / 2 ? "left" : "right"}>
+      {hover !== null && count > 0 && (
+        <div className="z-chart__readout" data-above={readoutAbove(frame.left + hover * groupWidth + groupWidth / 2, width) || undefined} style={{ left: readoutLeft(frame.left + hover * groupWidth + groupWidth / 2, width) }}>
           {labels?.[hover] && <span className="z-chart__readout-label">{labels[hover]}</span>}
           {toned.map((s) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
               <span className="z-chart__swatch" />
               <span>{s.name}</span>
-              <strong>{formatOrMissing(s.values[hover], formatValue)}</strong>
+              <strong>{formatOrMissing(s.values[hover], full)}</strong>
             </span>
           ))}
         </div>
       )}
       </div>
-      <ChartTable caption={label} series={series} labels={labels} count={count} format={formatValue} visible={showTable} />
+      <ChartTable caption={label} series={series} labels={labels} count={count} format={full} visible={showTable} />
     </div>
   );
 });

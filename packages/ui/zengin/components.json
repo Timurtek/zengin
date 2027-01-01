@@ -1536,6 +1536,35 @@
         ],
         "default": "smooth"
       },
+      "dates": {
+        "type": "array"
+      },
+      "baseline": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "zero"
+        ],
+        "default": "auto"
+      },
+      "partial": {
+        "type": "boolean",
+        "default": false
+      },
+      "notes": {
+        "type": "array"
+      },
+      "peak": {
+        "type": "boolean",
+        "default": false
+      },
+      "endLabels": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
       "showGrid": {
         "type": "boolean",
         "default": true
@@ -1603,6 +1632,9 @@
       "height": {
         "type": "number",
         "default": 240
+      },
+      "format": {
+        "type": "unknown"
       },
       "showGrid": {
         "type": "boolean",

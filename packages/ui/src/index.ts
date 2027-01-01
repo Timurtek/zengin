@@ -24,10 +24,10 @@ export { Popover, type PopoverProps, type PopoverContentProps, type PopoverSize 
 export { Progress, type ProgressProps, type ProgressSize, type ProgressTone } from "./components/progress/progress.js";
 export { Separator, type SeparatorProps, type SeparatorOrientation } from "./components/separator/separator.js";
 export { TextArea, type TextAreaProps, type TextAreaSize, type TextAreaResize } from "./components/text-area/text-area.js";
-export { LineChart, type LineChartProps, type LineChartCurve } from "./components/line-chart/line-chart.js";
+export { LineChart, type LineChartProps, type LineChartCurve, type LineChartNote } from "./components/line-chart/line-chart.js";
 export { BarChart, type BarChartProps } from "./components/bar-chart/bar-chart.js";
 export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline.js";
-export type { ChartSeriesTone, ChartTone, Series as ChartSeries } from "./internal/chart.js";
+export type { ChartSeriesTone, ChartTone, Series as ChartSeries, ValueFormat as ChartValueFormat } from "./internal/chart.js";
 export { Markdown, type MarkdownProps } from "./components/markdown/markdown.js";
 export { CodeBlock, type CodeBlockProps } from "./components/code-block/code-block.js";
 export { Conversation, type ConversationProps } from "./components/conversation/conversation.js";
