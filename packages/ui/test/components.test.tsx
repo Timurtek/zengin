@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Avatar, Badge, BarChart, Button, Card, Checkbox, CodeBlock, Combobox, Conversation, DataTable, Dialog, EmptyState, Kanban, Kbd, LineChart, Loader, Markdown, Menu, Message, Popover, Progress, PromptInput, Reasoning, Select, Separator, Sheet, Skeleton, Sources, Sparkline, StatTile, Suggestions, Switch, Table, Tabs, TextArea, TextField, Toast, ToolCall, Tooltip, initials, parseMarkdown, toast } from "../src/index.js";
-import { axisLabelIndexes } from "../src/components/line-chart/line-chart.js";
+import { axisLabelIndexes } from "../src/internal/chart.js";
 import { extent, linePath, defaultFormat } from "../src/internal/chart.js";
 
 describe("Button", () => {
@@ -543,7 +543,7 @@ describe("charts", () => {
       const { container } = render(<BarChart series={[{ name: "Signups", values: [5, null, 0] }]} labels={["Mon", "Tue", "Wed"]} aria-label="Signups" />);
       const bars = container.querySelectorAll(".z-chart__bar");
       expect(bars).toHaveLength(2);
-      expect(bars[1]).toHaveAttribute("height", "1");
+      expect(bars[1]!.getAttribute("d")).toMatch(/V\S+Z$/);
       expect(container.querySelector(".z-sr-only")).toHaveTextContent("Signups: 2 points from 0 to 5, latest 0, 1 missing");
     });
   });
@@ -588,7 +588,8 @@ describe("charts", () => {
     expect(extent([{ name: "a", values: [-5, 5] }]).min).toBeLessThanOrEqual(-5);
     expect(linePath([[0, 0], [10, 10]], false)).toBe("M0.0 0.0 L10.0 10.0");
     expect(linePath([[0, 0], [10, 10], [20, 0]], true)).toMatch(/^M0\.0 0\.0 C/);
-    expect(axisLabelIndexes(30, 5)).toEqual([0, 7, 15, 22, 29]);
+    expect(axisLabelIndexes(30, 5)).toEqual([0, 8, 16, 24]);
+    expect(axisLabelIndexes(8, 20)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(axisLabelIndexes(1, 5)).toEqual([0]);
     expect(defaultFormat(1234)).toBe("1.2k");
     expect(defaultFormat(2_500_000)).toBe("2.5M");

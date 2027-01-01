@@ -15,9 +15,14 @@
   touch-action: none;
 }
 
+.z-chart__stage {
+  position: relative;
+}
+
 .z-chart__grid {
   stroke: var(--color-border);
   stroke-width: 1;
+  stroke-dasharray: 3 4;
 }
 
 .z-chart__tick {
@@ -33,17 +38,12 @@
   stroke-linejoin: round;
 }
 
-.z-chart__area {
+.z-sparkline .z-chart__area {
   fill-opacity: 0.12;
-}
-
-.z-chart__bar {
-  transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
 .z-chart__cursor line {
   stroke: var(--color-border-strong);
-  stroke-dasharray: 3 3;
 }
 
 .z-chart__cursor circle {
@@ -51,30 +51,37 @@
   stroke-width: 2;
 }
 
-/* Tone owns the color of everything a series draws. */
-[data-tone="primary"] > .z-chart__line, [data-tone="primary"] > .z-chart__bar, circle[data-tone="primary"] { stroke: var(--color-primary); }
-[data-tone="success"] > .z-chart__line, [data-tone="success"] > .z-chart__bar, circle[data-tone="success"] { stroke: var(--color-success); }
-[data-tone="warning"] > .z-chart__line, [data-tone="warning"] > .z-chart__bar, circle[data-tone="warning"] { stroke: var(--color-warning); }
-[data-tone="danger"] > .z-chart__line, [data-tone="danger"] > .z-chart__bar, circle[data-tone="danger"] { stroke: var(--color-danger); }
-[data-tone="neutral"] > .z-chart__line, [data-tone="neutral"] > .z-chart__bar, circle[data-tone="neutral"] { stroke: var(--color-neutral); }
-[data-tone="series-2"] > .z-chart__line, [data-tone="series-2"] > .z-chart__bar, circle[data-tone="series-2"] { stroke: var(--color-series-2); }
-[data-tone="series-3"] > .z-chart__line, [data-tone="series-3"] > .z-chart__bar, circle[data-tone="series-3"] { stroke: var(--color-series-3); }
-[data-tone="series-4"] > .z-chart__line, [data-tone="series-4"] > .z-chart__bar, circle[data-tone="series-4"] { stroke: var(--color-series-4); }
-[data-tone="series-5"] > .z-chart__line, [data-tone="series-5"] > .z-chart__bar, circle[data-tone="series-5"] { stroke: var(--color-series-5); }
+/* Tone sets one color, and everything a series draws takes it. */
+:is(.z-chart, .z-sparkline) [data-tone="primary"] { color: var(--color-primary); }
+:is(.z-chart, .z-sparkline) [data-tone="success"] { color: var(--color-success); }
+:is(.z-chart, .z-sparkline) [data-tone="warning"] { color: var(--color-warning); }
+:is(.z-chart, .z-sparkline) [data-tone="danger"] { color: var(--color-danger); }
+/* Neutral is the series to compare against, so it sits back. */
+:is(.z-chart, .z-sparkline) [data-tone="neutral"] { color: var(--color-text-subtle); }
+.z-chart [data-tone="series-2"] { color: var(--color-series-2); }
+.z-chart [data-tone="series-3"] { color: var(--color-series-3); }
+.z-chart [data-tone="series-4"] { color: var(--color-series-4); }
+.z-chart [data-tone="series-5"] { color: var(--color-series-5); }
 
-[data-tone="primary"] > .z-chart__area, [data-tone="primary"] > .z-chart__bar, circle[data-tone="primary"], [data-tone="primary"] > .z-chart__swatch { fill: var(--color-primary); background-color: var(--color-primary); }
-[data-tone="success"] > .z-chart__area, [data-tone="success"] > .z-chart__bar, circle[data-tone="success"], [data-tone="success"] > .z-chart__swatch { fill: var(--color-success); background-color: var(--color-success); }
-[data-tone="warning"] > .z-chart__area, [data-tone="warning"] > .z-chart__bar, circle[data-tone="warning"], [data-tone="warning"] > .z-chart__swatch { fill: var(--color-warning); background-color: var(--color-warning); }
-[data-tone="danger"] > .z-chart__area, [data-tone="danger"] > .z-chart__bar, circle[data-tone="danger"], [data-tone="danger"] > .z-chart__swatch { fill: var(--color-danger); background-color: var(--color-danger); }
-[data-tone="neutral"] > .z-chart__area, [data-tone="neutral"] > .z-chart__bar, circle[data-tone="neutral"], [data-tone="neutral"] > .z-chart__swatch { fill: var(--color-neutral); background-color: var(--color-neutral); }
-[data-tone="series-2"] > .z-chart__area, [data-tone="series-2"] > .z-chart__bar, circle[data-tone="series-2"], [data-tone="series-2"] > .z-chart__swatch { fill: var(--color-series-2); background-color: var(--color-series-2); }
-[data-tone="series-3"] > .z-chart__area, [data-tone="series-3"] > .z-chart__bar, circle[data-tone="series-3"], [data-tone="series-3"] > .z-chart__swatch { fill: var(--color-series-3); background-color: var(--color-series-3); }
-[data-tone="series-4"] > .z-chart__area, [data-tone="series-4"] > .z-chart__bar, circle[data-tone="series-4"], [data-tone="series-4"] > .z-chart__swatch { fill: var(--color-series-4); background-color: var(--color-series-4); }
-[data-tone="series-5"] > .z-chart__area, [data-tone="series-5"] > .z-chart__bar, circle[data-tone="series-5"], [data-tone="series-5"] > .z-chart__swatch { fill: var(--color-series-5); background-color: var(--color-series-5); }
+.z-chart__line { stroke: currentColor; }
+.z-chart__bar, .z-chart circle[data-tone], .z-sparkline .z-chart__area { fill: currentColor; }
+.z-chart__swatch { background-color: currentColor; }
 
-.z-chart__bar {
-  stroke: none;
-}
+/* The fill under a line is strongest at the line and gone at the baseline. */
+.z-chart__fade { stop-color: currentColor; }
+.z-chart__fade[data-at="top"] { stop-opacity: 0.28; }
+.z-chart__fade[data-at="bottom"] { stop-opacity: 0; }
+
+/* Pointing at one group quiets the rest. */
+.z-chart__group { transition: opacity var(--duration-normal) var(--ease-standard); }
+.z-chart__group[data-dim] { opacity: 0.35; }
+
+/* Once, on arrival: lines draw from the left, bars grow from the baseline. */
+@keyframes z-chart-draw { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px -12px -12px -12px); } }
+@keyframes z-chart-grow { from { transform: scaleY(0); } }
+.z-chart__draw { animation: z-chart-draw calc(var(--duration-slow) * 3) var(--ease-emphasized); }
+.z-chart__bar { transform-box: fill-box; transform-origin: bottom; animation: z-chart-grow calc(var(--duration-slow) * 1.5) var(--ease-emphasized) backwards; }
+.z-chart__bar[data-down] { transform-origin: top; }
 
 /* The plot is one tab stop; the arrow keys move the cursor through its points. */
 .z-chart__plot:focus-visible {
@@ -122,23 +129,26 @@
   top: var(--spacing-2);
   z-index: 1;
   display: grid;
-  gap: var(--spacing-1);
-  padding: var(--spacing-2) var(--spacing-3);
+  gap: var(--spacing-2);
+  min-width: 10rem;
+  padding: var(--spacing-3);
   background-color: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
   font-size: var(--text-xs);
   line-height: var(--leading-tight);
   white-space: nowrap;
   pointer-events: none;
+  transition: left var(--duration-fast) var(--ease-standard);
 }
 
 .z-chart__readout[data-side="right"] { transform: translateX(var(--spacing-3)); }
 .z-chart__readout[data-side="left"] { transform: translateX(calc(-100% - var(--spacing-3))); }
 
 .z-chart__readout-label {
-  color: var(--color-text-muted);
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
 }
 
 .z-chart__readout-row {
@@ -147,8 +157,14 @@
   gap: var(--spacing-2);
 }
 
+.z-chart__readout-row > span:not(.z-chart__swatch) {
+  color: var(--color-text-muted);
+}
+
 .z-chart__readout-row strong {
   margin-left: auto;
+  padding-left: var(--spacing-4);
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -157,16 +173,22 @@
   width: var(--spacing-2);
   height: var(--spacing-2);
   border-radius: var(--radius-full);
+  flex: none;
 }
 
 .z-chart__legend {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-1) var(--spacing-4);
-  margin: var(--spacing-2) 0 0;
+  justify-content: flex-end;
+  margin: 0 0 var(--spacing-3);
   padding: 0;
   list-style: none;
   font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.z-chart__legend li > span:not(.z-chart__swatch) {
   color: var(--color-text-muted);
 }
 
@@ -177,7 +199,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .z-chart__bar {
-    transition-duration: 0ms;
-  }
+  .z-chart__draw, .z-chart__bar { animation: none; }
+  .z-chart__group, .z-chart__readout { transition-duration: 0ms; }
 }

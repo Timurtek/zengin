@@ -1522,7 +1522,7 @@
       },
       "height": {
         "type": "number",
-        "default": 220
+        "default": 240
       },
       "area": {
         "type": "boolean",
@@ -1602,7 +1602,7 @@
       },
       "height": {
         "type": "number",
-        "default": 220
+        "default": 240
       },
       "showGrid": {
         "type": "boolean",
@@ -1611,6 +1611,10 @@
       "showAxis": {
         "type": "boolean",
         "default": true
+      },
+      "stacked": {
+        "type": "boolean",
+        "default": false
       },
       "showTable": {
         "type": "boolean",

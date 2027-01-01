@@ -1,5 +1,5 @@
 import { forwardRef, useState, type HTMLAttributes, type MutableRefObject, type Ref } from "react";
-import { ChartTable, defaultFormat, describeSeries, extent, formatOrMissing, isValue, plotProps, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series } from "../../internal/chart.js";
+import { axisLabelIndexes, barPath, ChartTable, defaultFormat, describeSeries, extent, formatOrMissing, isValue, plotProps, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 
 export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
@@ -9,6 +9,8 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   labels?: string[];
   /** Pixel height of the drawing. Width follows the container. */
   height?: number;
+  /** Stack the series in one bar per label, for parts of a total. */
+  stacked?: boolean;
   showGrid?: boolean;
   showAxis?: boolean;
   /** Show the values as a table under the chart. Assistive tech gets the table either way. */
@@ -17,29 +19,46 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   "aria-label": string;
 }
 
-const FRAME_PAD = { top: 12, right: 12, bottom: 28, left: 44 };
+const FRAME_PAD = { top: 12, right: 8, bottom: 30, left: 44 };
+/** Past this a bar reads as a block, not a mark. */
+const MAX_BAR = 28;
 
 /** A bar chart for values by category: signups by plan, revenue by region. Hovering a group, or the arrow keys, shows its values. */
 export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarChart(
-  { series, labels, height = 220, showGrid = true, showAxis = true, showTable = false, formatValue = defaultFormat, className, ...rest },
+  { series, labels, height = 240, stacked = false, showGrid = true, showAxis = true, showTable = false, formatValue = defaultFormat, className, ...rest },
   ref,
 ) {
   const [box, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const count = Math.max(0, ...series.map((s) => s.values.length));
-  const { min, max, ticks } = extent(series);
+  const { min, max, ticks } = extent(series, stacked);
   const frame: Frame = { width, height, ...(showAxis ? FRAME_PAD : { top: 4, right: 4, bottom: 4, left: 4 }) };
   const toned = toneSeries(series);
   const label = rest["aria-label"];
   const inner = width - frame.left - frame.right;
   const groupWidth = count > 0 ? inner / count : 0;
-  const gap = Math.min(groupWidth * 0.3, 16);
-  const barWidth = toned.length > 0 ? Math.max(2, (groupWidth - gap) / toned.length) : 0;
+  const perGroup = stacked ? 1 : Math.max(1, toned.length);
+  const between = perGroup > 1 ? Math.min(4, groupWidth * 0.04) : 0;
+  const barWidth = Math.max(2, Math.min(MAX_BAR, (groupWidth * (perGroup > 1 ? 0.72 : 0.56) - between * (perGroup - 1)) / perGroup));
+  const groupInset = (groupWidth - barWidth * perGroup - between * (perGroup - 1)) / 2;
+  const radius = Math.min(6, barWidth / 3);
+  const labelled = new Set(axisLabelIndexes(count, Math.floor(inner / 48)));
   const baseline = yAt(frame, Math.max(min, 0), min, max);
 
   return (
     <div ref={mergeRefs(ref, box)} role="group" className={cx("z-chart", className)} data-kind="bar" {...rest}>
       <p className="z-sr-only">{describeSeries(series, formatValue)}</p>
+      {toned.length > 1 && (
+        <ul className="z-chart__legend">
+          {toned.map((s) => (
+            <li key={s.name} data-tone={s.tone}>
+              <span className="z-chart__swatch" />
+              <span>{s.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="z-chart__stage">
       <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: formatValue })}>
       {width > 0 && (
         <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerLeave={() => setHover(null)}>
@@ -51,24 +70,33 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
               </text>
             ))}
           {Array.from({ length: count }, (_, i) => {
-            const x0 = frame.left + i * groupWidth + gap / 2;
+            const x0 = frame.left + i * groupWidth + groupInset;
+            // Where the next piece of a stack starts, above and below zero.
+            let above = 0;
+            let below = 0;
+            const last = toned.reduce((n, s, k) => (isValue(s.values[i]) && s.values[i] !== 0 ? k : n), -1);
             return (
-              <g key={i} className="z-chart__group" data-hover={hover === i || undefined} onPointerEnter={() => setHover(i)}>
+              <g key={i} className="z-chart__group" data-dim={(hover !== null && hover !== i) || undefined} onPointerEnter={() => setHover(i)}>
                 <rect x={frame.left + i * groupWidth} y={frame.top} width={groupWidth} height={height - frame.top - frame.bottom} fill="transparent" />
                 {toned.map((s, k) => {
                   const v = s.values[i];
                   if (!isValue(v)) return null;
-                  const y = yAt(frame, v, min, max);
-                  const top = Math.min(y, baseline);
+                  const from = !stacked ? Math.max(min, 0) : v < 0 ? below : above;
+                  const to = stacked ? from + v : v;
+                  if (v < 0) below = to;
+                  else above = to;
+                  const [y0, y1] = [stacked ? yAt(frame, from, min, max) : baseline, yAt(frame, to, min, max)];
                   // Zero is a value: it keeps a hairline on the baseline, so it never looks like missing data.
-                  const h = Math.max(1, Math.abs(baseline - y));
+                  const seam = stacked && from !== 0 ? 2 : 0;
+                  const h = Math.max(stacked ? 0 : 2, Math.abs(y0 - y1) - seam);
+                  const top = y1 <= y0 ? Math.min(y1, y0 - seam - h) : y0 + seam;
                   return (
                     <g key={s.name} data-tone={s.tone}>
-                      <rect className="z-chart__bar" x={x0 + k * barWidth} y={top} width={Math.max(1, barWidth - 2)} height={h} rx={2} />
+                      <path className="z-chart__bar" data-down={v < 0 || undefined} style={{ animationDelay: `${Math.min(i * 30, 360)}ms` }} d={barPath(x0 + (stacked ? 0 : k * (barWidth + between)), top, barWidth, h, stacked && k !== last ? 0 : radius, v >= 0)} />
                     </g>
                   );
                 })}
-                {showAxis && labels?.[i] && (
+                {showAxis && labels?.[i] && labelled.has(i) && (
                   <text className="z-chart__tick" x={frame.left + i * groupWidth + groupWidth / 2} y={height - 8} textAnchor="middle">
                     {labels[i]}
                   </text>
@@ -85,22 +113,13 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
           {toned.map((s) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
               <span className="z-chart__swatch" />
-              {s.name}
+              <span>{s.name}</span>
               <strong>{formatOrMissing(s.values[hover], formatValue)}</strong>
             </span>
           ))}
         </div>
       )}
-      {toned.length > 1 && (
-        <ul className="z-chart__legend">
-          {toned.map((s) => (
-            <li key={s.name} data-tone={s.tone}>
-              <span className="z-chart__swatch" />
-              {s.name}
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
       <ChartTable caption={label} series={series} labels={labels} count={count} format={formatValue} visible={showTable} />
     </div>
   );

@@ -122,8 +122,10 @@ export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number]
 }
 
 /** Lowest and highest values across series, padded to include zero and rounded to a tidy step. */
-export function extent(series: Series[]): { min: number; max: number; ticks: number[] } {
-  const all = series.flatMap((s) => s.values.filter(isValue));
+export function extent(series: Series[], stacked = false): { min: number; max: number; ticks: number[] } {
+  const all = stacked
+    ? Array.from({ length: Math.max(0, ...series.map((s) => s.values.length)) }, (_, i) => series.map((s) => s.values[i]).filter(isValue)).flatMap((vs) => [vs.filter((v) => v > 0).reduce((a, b) => a + b, 0), vs.filter((v) => v < 0).reduce((a, b) => a + b, 0)])
+    : series.flatMap((s) => s.values.filter(isValue));
   let min = Math.min(0, ...all);
   let max = Math.max(0, ...all);
   if (min === max) max = min + 1;
@@ -177,23 +179,48 @@ export function segments(values: (number | null)[], at: (v: number, i: number) =
   return out;
 }
 
-/** A polyline through the points, or a smooth curve through them (Catmull-Rom to Bézier). */
+/**
+ * A polyline through the points, or a smooth curve that never leaves the range of the two values it joins
+ * (Fritsch-Carlson monotone cubic): a curve that overshoots draws a peak that is not in the data.
+ */
 export function linePath(points: [number, number][], smooth: boolean): string {
   if (points.length === 0) return "";
-  if (points.length === 1 || !smooth) return points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  let d = `M${points[0]![0].toFixed(1)} ${points[0]![1].toFixed(1)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)]!;
-    const p1 = points[i]!;
-    const p2 = points[i + 1]!;
-    const p3 = points[Math.min(points.length - 1, i + 2)]!;
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  const at = ([x, y]: [number, number]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+  if (points.length < 3 || !smooth) return points.map((p, i) => `${i === 0 ? "M" : "L"}${at(p)}`).join(" ");
+  const n = points.length;
+  const dx = points.slice(1).map((p, i) => p[0] - points[i]![0]);
+  const slope = points.slice(1).map((p, i) => (p[1] - points[i]![1]) / (dx[i]! || 1));
+  const tangent = points.map((_, i) => {
+    if (i === 0) return slope[0]!;
+    if (i === n - 1) return slope[n - 2]!;
+    const [l, r] = [slope[i - 1]!, slope[i]!];
+    if (l * r <= 0) return 0;
+    const [wl, wr] = [2 * dx[i]! + dx[i - 1]!, dx[i]! + 2 * dx[i - 1]!];
+    return (wl + wr) / (wl / l + wr / r);
+  });
+  let d = `M${at(points[0]!)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [p, q, h] = [points[i]!, points[i + 1]!, dx[i]! / 3];
+    d += ` C${at([p[0] + h, p[1] + tangent[i]! * h])}, ${at([q[0] - h, q[1] - tangent[i + 1]! * h])}, ${at(q)}`;
   }
   return d;
+}
+
+/** A bar with its value end rounded and its baseline end square. `up` is false below zero. */
+export function barPath(x: number, y: number, w: number, h: number, radius: number, up: boolean): string {
+  const r = Math.min(radius, w / 2, h);
+  const f = (v: number) => v.toFixed(1);
+  return up
+    ? `M${f(x)} ${f(y + h)}V${f(y + r)}q0 ${f(-r)} ${f(r)} ${f(-r)}h${f(w - 2 * r)}q${f(r)} 0 ${f(r)} ${f(r)}V${f(y + h)}Z`
+    : `M${f(x)} ${f(y)}V${f(y + h - r)}q0 ${f(r)} ${f(r)} ${f(r)}h${f(w - 2 * r)}q${f(r)} 0 ${f(r)} ${f(-r)}V${f(y)}Z`;
+}
+
+/** Which x labels fit: the first, then every nth. Even steps matter more than naming the last point, which the readout does. */
+export function axisLabelIndexes(count: number, slots: number): number[] {
+  if (count === 0) return [];
+  if (count === 1) return [0];
+  const step = Math.max(1, Math.ceil((count - 1) / Math.max(1, slots - 1)));
+  return Array.from({ length: Math.floor((count - 1) / step) + 1 }, (_, k) => k * step);
 }
 
 /** The line path closed down to the baseline, for an area fill. */
