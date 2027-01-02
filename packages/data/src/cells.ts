@@ -99,7 +99,7 @@ export const weekdayIndex = (s: string): number => nameIndex(DAYS, s);
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 export function isoDay(y: number, m: number, d: number): string | null {
-  if (y < 100) y += y < 70 ? 2000 : 1900;
+  if (y < 100) y += y < 30 ? 2000 : 1900; // Where spreadsheets draw the line.
   if (y < 1000 || y > 2999) return null;
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? `${y}-${pad(m)}-${pad(d)}` : null;

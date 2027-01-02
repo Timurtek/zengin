@@ -329,8 +329,11 @@ function showOption(show: ShowOptions, arg: string, next: () => string): boolean
   const name = eq < 0 ? arg : arg.slice(0, eq);
   const value = (): string => (eq < 0 ? next() : arg.slice(eq + 1));
   const view = show.view as Record<string, unknown>;
-  if (["--measure", "--against", "--by", "--split", "--chart", "--agg", "--grain"].includes(name)) view[name.slice(2)] = value();
-  else if (name === "--limit") view["limit"] = asInt(value(), "--limit");
+  if (["--measure", "--against", "--by", "--split", "--chart", "--agg", "--grain"].includes(name)) {
+    const given = value();
+    // "count" is what people type for how many rows there are.
+    view[name.slice(2)] = name === "--agg" && given === "count" ? "rows" : given;
+  } else if (name === "--limit") view["limit"] = asInt(value(), "--limit");
   else if (name === "--stacked") view["stacked"] = true;
   else if (name === "--range") show.range = value();
   else if (name === "--compare") show.compare = true;

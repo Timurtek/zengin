@@ -73,6 +73,8 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
     ...(flags ? { views: [opts.view] } : {}),
   };
 
+  if (typeof spec.title === "string") opts = { ...opts, title: opts.title ?? spec.title };
+
   let table = readTable(input, { fields: spec.fields });
   const unpriced = opts.currency ? table.notices.filter((n) => n.code === "currency-unknown").map((n) => n.column!) : [];
   if (opts.currency) {
@@ -81,6 +83,10 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
     // A table turned on its side has no such columns until it has been read.
     if (!table.notices.some((n) => n.code === "unpivoted")) table = readTable(input, { fields });
   }
+
+  // An export taken in the morning holds part of its last day.
+  const date = table.fields.find((f) => f.kind === "date");
+  if (!spec.asOf && date && table.notices.some((n) => n.code === "day-unfinished" && n.column === date.name)) spec = { ...spec, asOf: date.values.reduce<string>((m, v) => (typeof v === "string" && v > m ? v : m), "") };
 
   if (opts.board || (Array.isArray(spec.views) && spec.views.length > 1)) {
     if (flags) throw new Error("A board takes its charts from a spec, or picks its own. Leave out --measure, --by and the rest, or put them in --spec under \"views\".");
@@ -96,10 +102,15 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   const notices = [...table.notices, ...(chart?.notices ?? [])];
   const suggestions = recommend(table, {}, { ...spec, views: undefined }).filter((s) => DRAWN.includes(s.view.chart));
 
+  // The page's reader sees one chart: a note about a column it does not use says nothing to them.
+  const view = result.views[0];
+  const drawn = new Set([view?.measure, view?.against, view?.by, view?.split].flatMap((f) => (f ? [f.name, ...(f.of ?? [])] : [])));
+  const toldOnPage = notices.filter((n) => (n.level === "warn" || n.code === "total-rows" || n.code === "folded") && (!n.column || drawn.has(n.column)));
+
   let written: string | undefined;
   if (ok && chart && !(opts.json && !opts.out)) {
     const title = opts.title ?? chart.title;
-    written = await write({ kind: "chart", chart, source: basename(source), ...(opts.title ? { title } : {}), notes: [...new Set([...problems.map((p) => p.message), ...notices.filter((n) => n.level === "warn" || n.code === "total-rows" || n.code === "folded").map((n) => n.message)])] }, title, source, opts, cwd);
+    written = await write({ kind: "chart", chart, source: basename(source), ...(opts.title ? { title } : {}), notes: [...new Set([...problems.map((p) => p.message), ...toldOnPage.map((n) => n.message)])] }, title, source, opts, cwd);
   }
 
   if (opts.json) {
@@ -131,7 +142,10 @@ function openingRange(table: Table): string | null {
   if (date?.grain !== "day") return null;
   const days = date.values.filter((v): v is string => typeof v === "string");
   const [from, to] = [days.reduce((m, d) => (d < m ? d : m)), days.reduce((m, d) => (d > m ? d : m))];
-  const n = [90, 30, 7].find((d) => d * 2 <= (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1);
+  const ages = [...new Set(days)].map((d) => (Date.parse(to) - Date.parse(d)) / 86_400_000);
+  // Both stretches need rows on most days: a comparison with a nearly empty one says nothing.
+  const full = (a: number, b: number): boolean => ages.filter((x) => x >= a && x < b).length * 2 >= b - a;
+  const n = [90, 30, 7].find((d) => d * 2 <= (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 && full(0, d) && full(d, 2 * d));
   return n ? `last-${n}-days` : null;
 }
 
@@ -145,11 +159,18 @@ function trim(table: Table, spec: BoardSpec): Table {
 
 async function board(given: BoardSpec, table: Table, source: string, opts: ShowOptions, cwd: string): Promise<{ text: string; exitCode: number }> {
   for (const c of opts.lowerIsBetter) if (!table.fields.some((f) => f.name === c)) throw new Error(`--lower-is-better ${c}: no such column. Columns: ${table.fields.map((f) => f.name).join(", ")}.`);
+  // Nobody celebrates a rising ACOS. What was named wins; a cost is left alone, because spending more can be the plan.
+  const falls = opts.lowerIsBetter.length ? opts.lowerIsBetter : table.fields.filter((f) => !f.values.some((v) => typeof v === "number" && v < 0) && /\b(t?acos|cpc|cpa|refunds?|returns|churn(ed)?|damaged|defects?|errors?|complaints|incidents|accidents|fatalities|bounce|lost)\b/i.test(f.name.replace(/_/g, " "))).map((f) => f.name);
   let spec: BoardSpec = given;
   const left: Problem[] = [];
   if (!spec.views?.length) {
     // Its own choice of views: one that would mislead is left out and named, instead of refusing them all.
+    const held = Object.entries(given.where ?? {}).map(([c, v]) => [table.fields.find((f) => f.name === c), [v].flat().map(String)] as const);
+    const rows = Array.from({ length: table.size }, (_, i) => i).filter((i) => held.every(([f, v]) => !f || v.includes(String(f.values[i]))));
     const views = proposeViews(table).filter((view) => {
+      // One name left by the filter is nothing to compare.
+      const by = view.chart === "stat" ? undefined : table.fields.find((f) => f.name === view.by);
+      if (held.length && by && new Set(rows.map((i) => by.values[i])).size < 2) return false;
       const wrong = validate({ ...given, views: [view] }, table).problems.filter((p) => p.level === "error");
       left.push(...wrong);
       return !wrong.length;
@@ -171,7 +192,7 @@ async function board(given: BoardSpec, table: Table, source: string, opts: ShowO
   let written: string | undefined;
   if (data && !(opts.json && !opts.out)) {
     const { source: _, fields: __, ...rest } = spec;
-    written = await write({ kind: "board", title, source: basename(source), table: small, spec: rest, lowerIsBetter: opts.lowerIsBetter }, title, source, opts, cwd);
+    written = await write({ kind: "board", title, source: basename(source), table: small, spec: rest, lowerIsBetter: falls }, title, source, opts, cwd);
   }
   const held = small.fields.map((f) => f.name);
   if (opts.json) {
@@ -226,9 +247,22 @@ function meaning(f: Field): string {
   return `${typeof f.format === "object" ? f.format.currency : f.format === "percent" ? "percent" : "number"}, ${how}`;
 }
 
-const refusal = (problems: Problem[]): string => problems.filter((p) => p.level === "error").map((p) => `Refused (${p.code})${p.path ? ` at ${p.path}` : ""}: ${p.message}${p.fix ? `\n  Fix: ${p.fix}` : ""}`).join("\n");
+const refusal = (problems: Problem[]): string => problems.filter((p, i) => p.level === "error" && problems.findIndex((q) => q.message === p.message) === i).map((p) => `Refused (${p.code})${p.path ? ` at ${p.path}` : ""}: ${p.message}${p.fix ? `\n  Fix: ${p.fix}` : ""}`).join("\n");
 
-function noticeText(notices: Notice[]): string {
+/** What was done to several columns alike, said once. */
+const ALIKE: Record<string, (columns: string) => string> = {
+  "role-guess": (c) => `Nothing in these names says whether they can be added up, so that is a guess: ${c}.`,
+  "dollar-assumed": (c) => `"$" was read as US dollars in ${c}.`,
+  "currency-unknown": (c) => `These look like money, but the table does not say which currency, so they are shown as plain numbers: ${c}.`,
+};
+
+function noticeText(given: Notice[]): string {
+  const notices = given.flatMap((n, i): Notice[] => {
+    if (given.findIndex((m) => m.message === n.message) !== i) return [];
+    const alike = given.filter((m) => m.code === n.code);
+    if (!ALIKE[n.code] || alike.length < 2) return [n];
+    return given.findIndex((m) => m.code === n.code) === i ? [{ ...n, message: ALIKE[n.code]!(alike.map((m) => m.column).join(", ")) }] : [];
+  });
   if (!notices.length) return "";
   return "\n\nWorth knowing:\n" + notices.map((n) => `  ${n.level === "warn" ? "!" : "-"} ${n.message}${n.lines?.length ? ` (line ${n.lines.join(", ")})` : ""}${n.fix ? `\n    ${n.fix}` : ""}`).join("\n");
 }

@@ -1,4 +1,5 @@
 import { resolveView, type BoardSpec, type Chart, type ViewSpec } from "./spec.js";
+import { GRAINS, startOf } from "./time.js";
 import type { Field, Table } from "./types.js";
 
 export interface Suggestion {
@@ -8,19 +9,25 @@ export interface Suggestion {
   reasons: string[];
 }
 
+/** Nothing in its name said what it is: adding it up is a guess. */
+export const isGuess = (table: Table, f: Field): boolean => table.notices.some((n) => n.code === "role-guess" && n.column === f.name);
+
+/** How likely a table is to be about this number: what came in, before what was taken off it. */
+export const headlineOf = (f: Field): number => {
+  const s = f.name.replace(/[_-]/g, " ");
+  return (/revenue|sales|amount|income|total|gmv|value|gross/i.test(s) ? 8 : 0) - (/\b(tax|fees?|discount|refunds?|costs?|waived|unpaid|budget|damaged|returns)\b/i.test(s) ? 10 : 0);
+};
+
 /** Which number the table is most likely about: money that adds up, then counts, then levels, then rates. */
 function mainMeasure(table: Table): Field | null {
   const weight = (f: Field): number => {
     if (f.role === "none" || f.distinct === 0) return 0;
     const base = f.role === "additive" ? 30 : f.role === "snapshot" ? 20 : f.of ? 15 : 10;
-    const headline = /revenue|sales|amount|income|total|gmv|value/i.test(f.name) ? 8 : 0;
-    const guess = table.notices.some((n) => n.code === "role-guess" && n.column === f.name) ? -12 : 0;
-    return base + headline + guess + (f.kind === "money" ? 5 : 0);
+    return base + headlineOf(f) + (isGuess(table, f) ? -12 : 0) + (f.kind === "money" ? 5 : 0);
   };
   return table.fields.reduce<Field | null>((best, f) => (weight(f) > (best ? weight(best) : 0) ? f : best), null);
 }
 
-/** How well a column of words divides the rows: a handful of groups reads best. */
 /** Emails and phone numbers: a way to reach a person. Charted only when asked for by name. */
 export const isContact = (f: Field): boolean => {
   const words = f.values.filter((v): v is string => typeof v === "string");
@@ -28,7 +35,8 @@ export const isContact = (f: Field): boolean => {
   return f.kind === "category" && words.length > 0 && like * 2 > words.length;
 };
 
-const groups = (f: Field): number => (isContact(f) || f.kind !== "category" || f.distinct < 2 || f.distinct > 50 ? 0 : f.distinct <= 7 ? 1 : f.distinct <= 12 ? 0.9 : f.distinct <= 25 ? 0.7 : 0.4);
+/** How well a column of words divides the rows: a handful of groups reads best. */
+export const groups = (f: Field): number => (isContact(f) || f.kind !== "category" || f.distinct < 2 || f.distinct > 50 ? 0 : f.distinct <= 7 ? 1 : f.distinct <= 12 ? 0.9 : f.distinct <= 25 ? 0.7 : 0.4);
 
 /**
  * Charts that fit, best first, each with its reasons. Anything given is kept and only the rest is chosen.
@@ -51,9 +59,13 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
     if (!by) continue;
     const given = want.by !== undefined ? 0.02 : 0;
     if (by.kind === "date") {
+      // Four yearly totals are four things to compare; a curve through them invents what lies between.
+      const step = want.grain && by.grain && GRAINS.indexOf(want.grain) >= GRAINS.indexOf(by.grain) ? want.grain : by.grain;
+      const points = new Set(by.values.flatMap((v) => (typeof v === "string" ? [step ? startOf(v, step, by.weekStart) : v] : []))).size;
+      if (points <= 6 && !want.split) put("bar", 0.97 + given, [`Only ${points} periods: bars compare them one by one`], by);
       put("line", 0.95 + given, [`${by.label} is a date, and a line shows change over time`], by);
       if (!want.split) put("area", 0.85 + given, ["A fill suits one amount that adds up"], by);
-      put("bar", by.distinct <= 12 ? 0.8 : 0.45, [by.distinct <= 12 ? "Few enough periods to compare one by one" : "Many bars read worse than a line"], by);
+      if (points > 6 || want.split) put("bar", points <= 12 ? 0.8 : 0.45, [points <= 12 ? "Few enough periods to compare one by one" : "Many bars read worse than a line"], by);
     } else if (by.order || (by.role !== "none" && by.distinct > 7)) {
       put("line", 0.88 + given, [`${by.label} has an order of its own`], by);
       put("bar", 0.9 + given, [`Bars compare ${what} at each ${by.label.toLowerCase()}`], by);

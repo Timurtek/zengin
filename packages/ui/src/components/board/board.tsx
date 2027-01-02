@@ -1,4 +1,4 @@
-import { buildBoard, DataError, formatValue, fromQuery, isBoardParam, percent, readTable, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardSpec, type BoardState, type Change, type ChartData, type Table as DataTable } from "@zenginui/data";
+import { buildBoard, crowdingRest, DataError, formatValue, fromQuery, isBoardParam, percent, readTable, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardSpec, type BoardState, type Change, type ChartData, type Table as DataTable } from "@zenginui/data";
 import { forwardRef, memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { REMEASURE, SERIES_TONES, type ChartSeriesTone, type ChartTone } from "../../internal/chart.js";
@@ -216,7 +216,8 @@ function Drawing({ part: p, good, printing, order, cursor, onCursor, onPick }: {
   if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...time} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} label={d.measure} {...pick} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, tone: tone[name]!, ...(isFolded(name) ? { selectable: false } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={320} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
-  if (d.chart === "bar" && !d.grain && d.series.length === 1) return <BarList aria-label={d.title} format={d.format} beforeLabel="The period before" higherIsBetter={good} {...pick} items={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(isFolded(name) ? { selectable: false } : {}), ...(d.changes?.[i] ? { now: d.changes[i]!.now, before: d.changes[i]!.before } : {}) }))} />;
+  const rest = d.grain ? null : crowdingRest(d);
+  if (d.chart === "bar" && !d.grain && d.series.length === 1) return <><BarList aria-label={d.title} format={d.format} beforeLabel="The period before" higherIsBetter={good} {...pick} items={(rest ? d.labels.slice(0, -1) : d.labels).map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(isFolded(name) ? { selectable: false } : {}), ...(d.changes?.[i] ? { now: d.changes[i]!.now, before: d.changes[i]!.before } : {}) }))} />{rest && <p className="z-board__hint">{rest}</p>}</>;
   return <BarChart {...common} labels={labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} joined={d.chart === "histogram"} />;
 }
 
@@ -435,7 +436,7 @@ export const Board = forwardRef<HTMLDivElement, BoardProps>(function Board(
         {views.map((p, i) => {
           const d = p.chart;
           const title = p.main && board.finding ? board.finding : p.title;
-          const aside = !d ? "" : p.main ? `${d.measure} by ${d.grain}, ${span}${d.change ? ", against the period before" : ""}` : p.filter ? "Choose one to filter the board" : "";
+          const aside = !d ? "" : p.main ? `${d.measure} by ${d.grain ?? d.by?.toLowerCase()}, ${span}${d.change ? ", against the period before" : ""}` : p.filter ? "Choose one to filter the board" : "";
           return <Panel key={i} part={p} side={sides[i]!} title={title} aside={aside} caption={caption} order={board.order[(d?.split ? p.view.split : p.view.by) ?? ""]} good={isGood(p.view.measure)} printing={printing} compares={state.compare} cursor={d?.dates ? cursor : null} onCursor={setCursor} onPick={pick} {...(chosen.length ? { onClear: clear } : {})} />;
         })}
       </div>

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
+import { build, crowdingRest, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
 import { parseDay, parseNumber } from "../src/cells.js";
 import { add } from "../src/sum.js";
 
@@ -155,6 +155,60 @@ it("tells what moved a level from the level itself", () => {
   for (const level of ["mrr", "subscribers", "balance", "new_balance", "open_tickets", "Inventory"]) expect(role(level), level).toBe("snapshot");
   for (const moved of ["new_mrr", "churned_mrr", "Expansion MRR", "lostSubscribers", "new_followers", "stock_added"]) expect(role(moved), moved).toBe("additive");
   expect(role("churn_rate")).toBe("average");
+});
+
+describe("exports from shops and warehouses", () => {
+  const table = (head: string, row: (i: number) => string, n = 24) => readTable(`${head}\n${Array.from({ length: n }, (_, i) => row(i)).join("\n")}`);
+  const roles = (t: ReturnType<typeof readTable>) => Object.fromEntries(t.fields.map((f) => [f.name, f.role]));
+
+  it("adds up no codes, weeks, prices, rates or places", () => {
+    const t = table("WM Week,Item Nbr,storenum,Unit Retail,Weeks of Supply,Total Return on Advertising Spend (ROAS),latitude,processing_time,Store On Hand Qty,POS Qty", (i) => `2026${20 + (i % 6)},5530${i},${i + 1},$${i}.99,${i}.5,${i}.11,4${i % 9}.7,${i},${i * 3},${i * 2}`);
+    expect(roles(t)).toEqual({ "WM Week": "none", "Item Nbr": "none", storenum: "none", "Unit Retail": "average", "Weeks of Supply": "average", "Total Return on Advertising Spend (ROAS)": "average", latitude: "average", processing_time: "average", "Store On Hand Qty": "snapshot", "POS Qty": "additive" });
+    expect(t.fields[0]!.order).toEqual(["202620", "202621", "202622", "202623", "202624", "202625"]);
+    expect(build({ views: [{ chart: "stat", measure: "Store On Hand Qty" }] }, t).problems[0]).toMatchObject({ code: "level-repeats" });
+    expect(build({ where: { "WM Week": "202625" }, views: [{ chart: "stat", measure: "Store On Hand Qty" }] }, t).charts[0]!.total).toBe((5 + 11 + 17 + 23) * 3);
+  });
+
+  it("takes a currency from the heading, and dates from a year and a month", () => {
+    const t = table("calendar_year,cal_month_num,Store Sales $", (i) => `${2025 + Math.floor(i / 12)},${(i % 12) + 1},${i}`);
+    expect(t.fields.find((f) => f.name === "Store Sales $")).toMatchObject({ kind: "money", format: { currency: "USD" } });
+    expect(t.fields[0]).toMatchObject({ name: "month", grain: "month", distinct: 24 });
+    expect(t.fields[0]!.values[13]).toBe("2026-02-01");
+  });
+
+  it("compares a few yearly totals with bars, and draws many periods as a line", () => {
+    const t = table("date,rain_total", (i) => `${2012 + (i % 4)}-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + i).padStart(2, "0")},${i}`);
+    expect(recommend(t, { measure: "rain_total", by: "date", grain: "year" })[0]!.view.chart).toBe("bar");
+    expect(recommend(t, { measure: "rain_total", by: "date", grain: "month" })[0]!.view.chart).toBe("line");
+  });
+
+  it("notices that an export taken in the morning holds part of its last day", () => {
+    const log = (lastHour: number): string => `done_at,units\n${Array.from({ length: 40 }, (_, i) => `2026-12-${String(1 + Math.floor(i / 8)).padStart(2, "0")} ${String(i >= 32 ? Math.min(8 + (i % 8), lastHour) : 8 + (i % 8) * 2).padStart(2, "0")}:16:41,1`).join("\n")}`;
+    const said = (text: string) => readTable(text).notices.find((n) => n.code === "day-unfinished")?.message;
+    expect(said(log(9))).toContain("stops at 09:16 on 2026-12-05");
+    expect(said(log(9).replace("2026-12-05 09", "2026-12-05 21"))).toBeUndefined();
+  });
+
+  it("gives no bar to an Other that would flatten every named one", () => {
+    const t = table("airline,sales", (i) => `A${i},${50 - i}`, 40);
+    const [many] = build({ views: [{ chart: "bar", measure: "sales", by: "airline" }] }, t).charts;
+    expect(crowdingRest(many!)).toMatch(/^The other 31 together: /);
+    const few = build({ views: [{ chart: "bar", measure: "sales", by: "airline" }] }, table("airline,sales", (i) => `A${i},${i < 9 ? 900 - i : 1}`, 20));
+    expect(few.charts[0]!.labels.at(-1)).toBe("Other (11)");
+    expect(crowdingRest(few.charts[0]!)).toBeNull();
+  });
+
+  it("puts 62 in the last century", () => expect(parseDay("7/1/62")!.day).toBe("1962-07-01"));
+
+  it("counts the rows of a log before it trusts a number it does not know", () => {
+    const t = table("unique_key,created_date,x_plane,agency,agency_name", (i) => `${9000 + i},2026-01-${String(i + 1).padStart(2, "0")},${i * 31},${i % 3},${["A", "B", "C"][i % 3]}`);
+    expect(proposeViews(t).every((v) => v.measure === undefined)).toBe(true);
+  });
+
+  it("shows the stock there is, and the one rate that matters", () => {
+    const t = table("Date,Location,Receipts,Spend,Sales,ACOS,Ending Warehouse Balance", (i) => `2026-01-${String(i + 1).padStart(2, "0")},${i % 2 ? "PHX7" : "ONT8"},${i},$${i + 1}.00,$${(i + 1) * 4}.00,25.00%,${500 + i}`);
+    expect(proposeViews(t).filter((v) => v.chart === "stat").map((v) => v.measure)).toEqual(["Sales", "Spend", "Receipts", "Ending Warehouse Balance"]);
+  });
 });
 
 describe("ways to reach a person", () => {

@@ -1,5 +1,5 @@
 import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "@zenginui/ui";
-import { formatValue, headline, percent, type Change, type ChartData } from "@zenginui/data";
+import { crowdingRest, formatValue, headline, percent, type Change, type ChartData } from "@zenginui/data";
 
 /** One chart. Only grouped numbers: the rows themselves stay in the source file. */
 export interface ChartPage {
@@ -58,6 +58,8 @@ function Drawing({ d }: { d: ChartData }) {
   if (d.chart === "histogram") return <BarChart {...common} labels={d.labels} joined />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} size={240} label={d.measure} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, ...(/^Other \(\d+\)$/.test(name) ? { tone: "neutral" as const } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={380} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
+  const rest = crowdingRest(d);
+  if (rest) return <><Drawing d={{ ...d, labels: d.labels.slice(0, -1) }} /><p className="zs-rest">{rest}</p></>;
   if (d.chart === "bar") return <BarList aria-label={d.title} format={d.format} beforeLabel={`The period before. Bars and marks cover the ${d.comparedDays} days both periods have; the amounts cover every day.`} items={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(d.changes?.[i] ? { now: d.changes[i].now, before: d.changes[i].before } : {}) }))} />;
   if (d.chart === "table") return <Numbers d={d} />;
   // The line behind a single number: no axes, but a day with no rows is still a hole in it.

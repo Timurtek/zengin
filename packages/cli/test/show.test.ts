@@ -45,6 +45,39 @@ describe("zengin show", () => {
     expect(show("plan.csv", "--chart", "combo", "--measure", "revenue", "--against", "visits", "--by", "month").out).toContain("Refused (two-scales)");
   });
 
+  it("counts rows when asked for a count, and leaves notes about other columns off the page", () => {
+    put("log.csv", "ticket_id,team,wobble,kind\n" + Array.from({ length: 30 }, (_, i) => `T${i},${i % 3 ? "East" : "West"},${i * 7},a`).join("\n"));
+    const r = show("log.csv", "--agg", "count", "--by", "team", "--out", "c.html");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(r.out).toContain("wobble");
+    expect(read("c.html")).toContain("30");
+    expect(read("c.html")).not.toContain("wobble");
+  });
+
+  it("compares only finished days when a log stops in the morning", () => {
+    const rows = Array.from({ length: 20 }, (_, d) => Array.from({ length: d === 19 ? 2 : 10 }, (_, h) => `2026-12-${String(d + 1).padStart(2, "0")} ${String(8 + h).padStart(2, "0")}:30:00,${h % 2 ? "East" : "West"},5`)).flat();
+    put("picks.csv", `completed_at,site,units\n${rows.join("\n")}`);
+    const r = show("picks.csv", "--board");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(r.out).toContain("stops at 09:30 on 2026-12-20");
+    expect(r.out).not.toMatch(/Units are down/);
+  });
+
+  it("takes a board's heading from its spec, drops a split the filter leaves with one name, and says a refusal once", () => {
+    const row = (i: number): string => `2026-01-${String((i % 28) + 1).padStart(2, "0")},${["USD", "EUR"][i % 2]},${["Amazon.com", "Amazon.de"][i % 2]},${["Acme", "Birch", "Cole"][i % 3]},${i + 1}.50`;
+    put("pay.csv", "date,currency,marketplace,client,amount\n" + Array.from({ length: 84 }, (_, i) => row(i)).join("\n"));
+    const refused = show("pay.csv", "--board");
+    expect(refused.code).toBe(1);
+    expect(refused.out.split("cannot share an axis").length).toBe(2);
+    const r = show("pay.csv", "--board", "--where", "currency=USD");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(r.out).toContain("by client");
+    expect(r.out).not.toContain("by marketplace");
+    put("board.json", JSON.stringify({ source: "pay.csv", title: "January payouts", where: { currency: "USD" }, views: [{ chart: "stat", measure: "amount" }, { chart: "bar", measure: "amount", by: "client" }] }));
+    expect(show("--spec", "board.json", "--out", "b.html").code).toBe(0);
+    expect(read("b.html")).toContain("<title>January payouts");
+  });
+
   it("refuses a misleading chart with exit 1, the reason and the fix, and writes nothing", () => {
     put("sales.csv", SALES);
     const r = show("sales.csv", "--measure", "price", "--agg", "sum", "--by", "region");

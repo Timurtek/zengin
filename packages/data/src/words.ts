@@ -21,3 +21,16 @@ export function headline(d: ChartData): string | null {
   if (/^Other \(\d+\)$/.test(d.labels[top]!) || values.filter((v) => v === values[top]).length > 1) return null;
   return `${d.labels[top]} leads, with ${percent(values[top]! / d.total)} of ${d.measure.toLowerCase()}`;
 }
+
+/**
+ * What to say instead of a bar for "Other" when it is longer than every named one: drawn, it would set the scale
+ * and flatten the names people came to compare. Null when its bar does no harm.
+ */
+export function crowdingRest(d: ChartData): string | null {
+  const last = d.labels.length - 1;
+  const n = /^Other \((\d+)\)$/.exec(d.labels[last] ?? "")?.[1];
+  const values = d.series[0]?.values ?? [];
+  const rest = values[last];
+  if (d.chart !== "bar" || d.series.length !== 1 || !n || rest == null) return null;
+  return values.slice(0, last).every((v) => Math.abs(v ?? 0) < Math.abs(rest)) ? `The other ${n} together: ${formatValue(rest, d.format)}` : null;
+}

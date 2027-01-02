@@ -8,7 +8,7 @@ export { recommend, type Suggestion } from "./choose.js";
 export { compute, type Change, type ChartData, type Series } from "./compute.js";
 export { parseCsv } from "./csv.js";
 export { readTable, type ReadOptions } from "./read.js";
-export { formatValue, headline, percent } from "./words.js";
+export { crowdingRest, formatValue, headline, percent } from "./words.js";
 export { AGGS, CHARTS, MAX_SERIES, type Agg, type BoardSpec, type Chart, type ViewSpec } from "./spec.js";
 export { DataError, type Field, type FieldSpec, type Grain, type Kind, type Notice, type Problem, type Role, type Table, type ValueFormat } from "./types.js";
 

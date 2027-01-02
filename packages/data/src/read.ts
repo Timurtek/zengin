@@ -8,13 +8,18 @@ import { DataError, type Field, type FieldSpec, type Grain, type Kind, type Noti
 export const words = (name: string): string[] => name.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().split(/[^\p{L}\p{N}%$€£]+/u).filter(Boolean);
 const list = (s: string): Set<string> => new Set(s.split(" "));
 
-const ID = list("id ids uuid guid key zip zipcode postcode postal isbn sku ssn ein vat fips iban phone fax mobile ref reference invoice barcode upc asin hash token code");
+const ID = list("id ids uuid guid key zip zipcode postcode postal isbn sku ssn ein vat fips iban phone fax mobile ref reference invoice barcode upc ean gtin plu asin fnsku dpci tcin bbl hash token code");
 const MONEY = list("revenue sales amount cost costs spend spent price profit income expense expenses fee fees tax budget gross net gmv mrr arr aov cpc cpm cpa arpu balance refund refunds discount payment payments paid salary");
-const AVERAGE = list("rate ratio percent percentage pct % price avg average mean median score rating cpc cpm cpa ctr cvr roas roi aov arpu age temperature temp speed share index nps csat margin duration latency per");
-const SNAPSHOT = list("balance mrr arr inventory stock headcount subscribers followers employees population outstanding backlog open seats");
+/** Rates whatever else the name says: "Total Return on Advertising Spend (ROAS)" is not a total. */
+const RATE = list("rate ratio percent percentage pct % ctr cvr cpc cpm cpa roas acos tacos roi aov");
+/** Places on a map. Never added up, and never worth a tile. */
+const PLACE = list("lat latitude lon lng longitude coordinate coordinates");
+const AVERAGE = list("rate ratio percent percentage pct % price avg average mean median score rating cpc cpm cpa ctr cvr roas roi aov arpu age temperature temp speed share index nps csat margin duration latency per min max seconds secs ms wind humidity wos doh instock");
+const SNAPSHOT = list("balance mrr arr inventory stock headcount subscribers followers employees population outstanding backlog open seats onhand available");
 /** What moved a level: "churned_mrr" and "new subscribers" happened on a day, and those do add up. */
-const MOVED = list("new churn churned lost gained won added removed expansion contraction upgrade upgraded downgrade downgraded reactivated reactivation cancelled canceled");
-const ADDITIVE = list("revenue sales amount cost costs spend spent orders order units quantity qty count counts clicks impressions visits sessions views pageviews conversions signups profit tax discount total hours minutes income expense expenses refunds refund fee fees leads downloads installs purchases budget gross net sold tickets calls gmv paid payments payment trips sum donations");
+const MOVED = list("new churn churned lost gained won added removed expansion contraction upgrade upgraded downgrade downgraded reactivated reactivation cancelled canceled received shipped sold receipts");
+const ADDITIVE = list("revenue sales amount cost costs spend spent orders order units quantity qty count counts clicks impressions visits sessions views pageviews conversions signups profit tax discount total hours minutes income expense expenses refunds refund fee fees leads downloads installs purchases budget gross net sold tickets calls gmv paid payments payment trips sum donations subtotal receipts shipments shipped received returns transfers picks picked packed lines cases pallets damaged passengers incidents accidents fatalities votes precipitation rainfall generation");
+const NOT_MONEY = list("percent percentage pct % rate ratio share rating units inventory warehouse stock generation energy roas acos roi");
 const YEAR = list("year yr fy years");
 const DATEISH = list("date day time timestamp at on created updated week month datetime when period dt");
 
@@ -26,10 +31,15 @@ const SAMPLE_LABEL = (n: number, of: number): string => `${n} of ${of}`;
 /** What a number may do, from its name. Null when the name does not say. */
 function roleOf(ws: string[]): Role | null {
   const last = ws[ws.length - 1] ?? "";
+  if (any(ws, RATE) || any(ws, PLACE)) return "average";
+  // "Unit Retail" is a price, "Weeks of Supply" a cover, "processing time" a duration.
+  if (ws[0] === "unit" && /^(retail|cost|price|value)$/.test(last)) return "average";
+  if (/^(weeks|days|months)$/.test(ws[0] ?? "") && any(ws, list("supply cover inventory hand stock"))) return "average";
+  if (last === "time") return "average";
   if (ws[0] === "total" || ws[0] === "sum" || last === "total") return "additive";
   if (any(ws, AVERAGE)) return "average";
   // A statement's "new balance" is still a balance.
-  if (any(ws, SNAPSHOT)) return any(ws, MOVED) && !ws.includes("balance") ? "additive" : "snapshot";
+  if (any(ws, SNAPSHOT) || (ws.includes("on") && ws.includes("hand"))) return any(ws, MOVED) && !ws.includes("balance") ? "additive" : "snapshot";
   return any(ws, ADDITIVE) ? "additive" : null;
 }
 
@@ -119,6 +129,7 @@ export function readTable(input: string | readonly Record<string, unknown>[], op
   linkCurrencies(fields, notices);
   for (const [name, spec] of specs) if (spec.kind === "ratio") declareRatio(name, spec, fields, raw.rows.length);
   findRatios(fields, notices);
+  joinYearAndMonth(fields, notices);
   findRepeats(raw, fields, notices);
   return { fields, size: raw.rows.length, lines: raw.lines, notices };
 }
@@ -192,6 +203,13 @@ function inferField(name: string, cells: string[], raw: Raw, usual: Decimal, spe
     }
   }
 
+  // "202648" in "WM Week" is a week, and each company counts its weeks from a day of its own: in order, but not a date.
+  const period = wantsNumber ? null : periodPart(ws, cells, filled);
+  if (period) {
+    const f = asWords("category");
+    return { ...f, order: [...new Set(f.values.filter((v): v is string => v !== null))].sort((a, b) => Number(a) - Number(b)) };
+  }
+
   const evidence = new Set(filled.map((i) => decimalEvidence(cells[i]!)).filter((e) => e !== null));
   const own: Decimal = evidence.size === 1 ? [...evidence][0]! : usual;
   const nums = cells.map((s) => (isMissing(s) || isSheetError(s) ? null : parseNumber(s, own)));
@@ -200,7 +218,7 @@ function inferField(name: string, cells: string[], raw: Raw, usual: Decimal, spe
   const isCode = filled.some((i) => /^0\d/.test(cells[i]!) || /^\d{16,}$/.test(cells[i]!));
   const last = ws[ws.length - 1] ?? "";
   const whole = good.every((i) => nums[i]!.decimals === 0 && nums[i]!.unit === "");
-  const namedId = ID.has(last) || (ws.length > 1 && whole && /^(no|num|number|nr|#)$/.test(last)) || ws.some((w) => /^(zip|zipcode|postcode|postal|phone|uuid|guid|isbn|sku|iban)$/.test(w));
+  const namedId = ID.has(last) || (ws.length > 1 && whole && /^(no|num|number|nr|nbr|#)$/.test(last)) || (whole && /^(store|item|order|account|acct|cust|customer|emp|route|dept|vendor|invoice)(num|nbr|no)$/.test(last)) || ws.some((w) => /^(zip|zipcode|postcode|postal|phone|uuid|guid|isbn|sku|iban)$/.test(w));
 
   if (!wantsNumber && (isCode || (namedId && whole) || (ID.has(last) && !good.length))) {
     if (isCode && good.length && !namedId) note({ code: "digits-kept", level: "info", message: `"${name}" is kept as text: its digits would change as numbers, as with a leading zero.` });
@@ -232,7 +250,8 @@ function inferField(name: string, cells: string[], raw: Raw, usual: Decimal, spe
   const unit = [...units][0]!;
   const values = nums.map((n) => n?.value ?? null);
   const decimals = Math.min(10, good.reduce((m, i) => Math.max(m, nums[i]!.decimals), 0));
-  const currency = spec.currency ?? (isCurrency(unit) ? unit : undefined);
+  const currency = spec.currency ?? (isCurrency(unit) ? unit : unit === "" && !any(ws, RATE) ? inHeading(ws) : undefined);
+  if (!spec.currency && unit === "" && currency === "USD" && ws.includes("$")) note({ code: "dollar-assumed", level: "info", message: `"$" in "${name}" was read as US dollars.`, fix: `If it is another dollar, declare it: "currency": "CAD".` });
   if (!spec.currency && good.some((i) => nums[i]!.dollar)) note({ code: "dollar-assumed", level: "info", message: `"$" in "${name}" was read as US dollars.`, fix: `If it is another dollar, declare it: "currency": "CAD".` });
   const named = unit === "%" ? "average" : roleOf(ws);
   const role = spec.role ?? (spec.kind === "rate" ? "average" : named ?? "additive");
@@ -243,12 +262,61 @@ function inferField(name: string, cells: string[], raw: Raw, usual: Decimal, spe
   return { ...base, kind, role, values, format, decimals, distinct: distinct(values) };
 }
 
+/** "Store Sales $", "Revenue (EUR)". */
+const inHeading = (ws: string[]): string | undefined => (ws.includes("$") || ws.includes("usd") ? "USD" : ws.includes("€") || ws.includes("eur") ? "EUR" : ws.includes("£") || ws.includes("gbp") ? "GBP" : undefined);
+
+/** A month, a weekday or an hour by number, or a year and week in one: names in an order, and nothing to add up. */
+function periodPart(ws: string[], cells: string[], filled: number[]): boolean {
+  const at = /^(no|num|number|nr|nbr)$/.test(ws[ws.length - 1] ?? "") ? ws[ws.length - 2] : ws[ws.length - 1];
+  const all = (ok: (n: number, s: string) => boolean): boolean => filled.every((i) => /^\d{1,6}$/.test(cells[i]!) && ok(Number(cells[i]), cells[i]!));
+  if (/^(week|wk)$/.test(at ?? "") && all((_, s) => /^(19|20)\d\d(0[1-9]|[1-4]\d|5[0-3])$/.test(s))) return true;
+  const most = { month: 12, mo: 12, week: 53, wk: 53, quarter: 4, qtr: 4, day: 31, weekday: 7, hour: 24 }[at ?? ""];
+  return most !== undefined && all((n) => n <= most);
+}
+
+/** A year in one column and a month in another are one date, when the table has no finer one. */
+function joinYearAndMonth(fields: Field[], notices: Notice[]): void {
+  const at = fields.findIndex((f) => f.kind === "date" && f.grain === "year");
+  const month = fields.find((f) => f.order && words(f.name).includes("month") && f.order.every((v) => /^\d{1,2}$/.test(v) || monthIndex(v) >= 0));
+  if (at < 0 || !month || fields.some((f) => f.kind === "date" && f.grain !== "year")) return;
+  const year = fields[at]!;
+  const values = year.values.map((y, i) => {
+    const m = month.values[i];
+    if (y === null || m == null) return null;
+    return `${String(y).slice(0, 4)}-${String(/^\d/.test(String(m)) ? Number(m) : monthIndex(String(m)) + 1).padStart(2, "0")}-01`;
+  });
+  if (values.some((v) => v?.endsWith("-00-01"))) return;
+  const name = ["month", "year_month", "period_month"].find((n) => !fields.some((f) => f.name.toLowerCase() === n))!;
+  fields.splice(at, 0, { name, label: "Month", kind: "date", role: "none", values, format: "number", decimals: 0, distinct: new Set(values.filter((v) => v !== null)).size, grain: "month" });
+  notices.push({ code: "year-month", level: "info", column: name, message: `"${year.name}" and "${month.name}" together are a date, in "${name}".` });
+}
+
+/** The last day of an export taken that morning: its records stop hours before those of the days before it. */
+function stopsEarly(cells: string[], values: (string | null)[]): { day: string; at: string } | null {
+  const latest = new Map<string, number>();
+  cells.forEach((s, i) => {
+    const day = values[i];
+    const t = /[T ](\d{1,2}):(\d\d)(?::\d\d(?:\.\d+)?)?\s*([ap]m)?$/i.exec(s);
+    if (!day || !t) return;
+    const hour = t[3] ? (Number(t[1]) % 12) + (/p/i.test(t[3]) ? 12 : 0) : Number(t[1]);
+    latest.set(day, Math.max(latest.get(day) ?? 0, hour * 60 + Number(t[2])));
+  });
+  const ends = [...latest].sort(([a], [b]) => (a < b ? -1 : 1));
+  const last = ends.pop();
+  // Every other recent day must agree, or a quiet day would pass for an unfinished one.
+  const before = ends.slice(-7);
+  if (!last || before.length < 3 || !before.every(([, m]) => m - last[1] >= 180)) return null;
+  return { day: last[0], at: `${String(Math.floor(last[1] / 60)).padStart(2, "0")}:${String(last[1] % 60).padStart(2, "0")}` };
+}
+
 function readDates(name: string, ws: string[], cells: string[], filled: number[], raw: Raw, spec: FieldSpec, note: (n: Notice) => void): Pick<Field, "values" | "grain" | "weekStart"> | null {
   const declared = spec.kind === "date";
   const first = cells[filled[0]!]!;
   let read: (s: string) => Day | null;
 
-  if (/^\d{4}$/.test(first) && (declared || any(ws, YEAR))) {
+  if (/^(19|20)\d\d(0[1-9]|1[0-2])$/.test(first) && (declared || any(ws, list("month period ym yearmonth")))) {
+    read = (s) => (/^(19|20)\d\d(0[1-9]|1[0-2])$/.test(s) ? { day: `${s.slice(0, 4)}-${s.slice(4)}-01`, grain: "month" } : null);
+  } else if (/^\d{4}$/.test(first) && (declared || any(ws, YEAR))) {
     read = (s) => (/^(1[89]|2[01])\d\d$/.test(s) ? { day: `${s}-01-01`, grain: "year" } : null);
   } else if (/^\d{8}$/.test(first) && (declared || any(ws, DATEISH))) {
     read = (s) => {
@@ -286,6 +354,10 @@ function readDates(name: string, ws: string[], cells: string[], filled: number[]
   const values = hits.map((h) => (h ? (h.instant !== undefined ? zoned!(h.instant) : h.day) : null));
 
   const days = [...new Set(values.filter((v): v is string => v !== null))].sort();
+  if (!instants) {
+    const stop = stopsEarly(cells, values);
+    if (stop) note({ code: "day-unfinished", level: "info", message: `"${name}" stops at ${stop.at} on ${stop.day}, hours before other days end, so that day counts as unfinished and is left out of comparisons.` });
+  }
   let grain: Grain = hits.reduce<Grain>((g, h) => (h && GRAINS.indexOf(h.grain) < GRAINS.indexOf(g) ? h.grain : g), "year");
   if (grain === "day" && days.length > 2) {
     if (days.every((d) => d.endsWith("-01-01"))) grain = "year";
@@ -299,7 +371,7 @@ function readDates(name: string, ws: string[], cells: string[], filled: number[]
 function linkCurrencies(fields: Field[], notices: Notice[]): void {
   const codes = fields.filter((f) => f.kind === "category" && f.distinct > 0 && f.values.every((v) => v === null || isCurrency(String(v).toUpperCase())));
   for (const f of fields) {
-    if (f.kind === "money" || !["count", "number", "rate"].includes(f.kind) || f.format === "percent" || !any(words(f.name), MONEY)) continue;
+    if (f.kind === "money" || !["count", "number", "rate"].includes(f.kind) || f.format === "percent" || !any(words(f.name), MONEY) || any(words(f.name), NOT_MONEY)) continue;
     const only = codes.length === 1 ? codes[0]! : null;
     if (only) {
       f.kind = "money";

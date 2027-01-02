@@ -1,4 +1,4 @@
-import { isContact } from "./choose.js";
+import { groups, headlineOf, isContact, isGuess } from "./choose.js";
 import type { ChartData } from "./compute.js";
 import { build } from "./index.js";
 import { defaultAgg, type BoardSpec, type ViewSpec } from "./spec.js";
@@ -61,17 +61,55 @@ export function startState(spec: BoardSpec): BoardState {
   return { range: spec.range ?? null, compare: spec.compare !== undefined, where: Object.fromEntries(Object.entries(spec.where ?? {}).map(([k, v]) => [k, [v].flat()])), measure: null };
 }
 
-/** A board for a table nobody has described yet: its numbers, the first of them over time, and who it comes from. */
+/** Two columns that say the same thing twice, such as a code and its name. */
+function sameSplit(a: Field, b: Field): boolean {
+  if (a.distinct !== b.distinct) return false;
+  const [there, back] = [new Map<unknown, unknown>(), new Map<unknown, unknown>()];
+  return a.values.every((v, i) => {
+    const w = b.values[i];
+    if (!there.has(v)) there.set(v, w);
+    if (!back.has(w)) back.set(w, v);
+    return there.get(v) === w && back.get(w) === v;
+  });
+}
+
+/**
+ * A board for a table nobody has described yet: its numbers, the first of them over time, and who it comes from.
+ * A number whose name says nothing is used only when there is no better, and rows are counted before one is trusted.
+ */
 export function proposeViews(table: Table): ViewSpec[] {
-  const numbers = table.fields.filter((f) => f.role === "additive" || f.kind === "ratio").sort((a, b) => Number(b.kind === "money") - Number(a.kind === "money") || Number(b.decimals > 0) - Number(a.decimals > 0)).slice(0, 4);
-  const first = numbers.find((f) => f.role === "additive");
   const date = table.fields.find((f) => f.kind === "date" && f.distinct > 1);
-  const names = table.fields.filter((f) => isName(f) && !isContact(f) && f.distinct > 1 && f.distinct <= 50).slice(0, 2);
-  const measure = first ? { measure: first.name } : {};
+  // Months by number, or a company's own weeks: a line can follow them when there are no dates.
+  const period = date ?? table.fields.find((f) => f.order && f.distinct > 2);
+  const rank = (f: Field): number => headlineOf(f) + (f.kind === "money" ? 5 : 0) + (f.decimals > 0 ? 1 : 0);
+  const filled = (f: Field): boolean => f.distinct > 0 && f.values.filter((v) => v !== null).length * 2 >= table.size;
+  const added = table.fields.filter((f) => f.role === "additive" && filled(f)).sort((a, b) => rank(b) - rank(a));
+  const known = added.filter((f) => !isGuess(table, f));
+  const isLog = table.size > 20 && table.fields.some((f) => f.kind === "id" && f.distinct > table.size * 0.9);
+  const sums = known.length ? known : isLog ? [] : added;
+  // One row a day of who knows what: an average of it is true whatever it is, and a sum may not be.
+  const unsure = !known.length && date !== undefined && date.distinct === table.size;
+  const of = (f: Field): ViewSpec => ({ measure: f.name, ...(unsure ? { agg: "average" as const } : {}) });
+
+  const leading = sums.slice(0, 4).map((f) => f.name);
+  const ratios = table.fields.filter((f) => f.of && f.of.some((n) => leading.includes(n)));
+  const ratio = ratios.sort((a, b) => b.of!.filter((n) => leading.includes(n)).length - a.of!.filter((n) => leading.includes(n)).length || Math.min(...a.of!.map((n) => leading.indexOf(n) + 5 * Number(!leading.includes(n)))) - Math.min(...b.of!.map((n) => leading.indexOf(n) + 5 * Number(!leading.includes(n)))))[0];
+  const levels = date ? table.fields.filter((f) => f.role === "snapshot" && filled(f)) : [];
+  const level = levels.find((f) => /end|clos|hand|available/i.test(f.name)) ?? levels[0];
+  const extra = [ratio, level].filter((f): f is Field => f !== undefined);
+  const tiles: ViewSpec[] = [...sums.slice(0, 4 - extra.length).map(of), ...extra.map((f) => ({ measure: f.name }))];
+
+  const first: ViewSpec = sums[0] ? of(sums[0]) : level ? { measure: level.name } : {};
+  const names: Field[] = [];
+  const currencies = new Set(table.fields.map((f) => f.currencyField));
+  const splits = table.fields.filter((f) => isName(f) && !isContact(f) && !currencies.has(f.name) && !f.order && filled(f) && f.distinct > 1);
+  for (const f of splits.filter((x) => x.distinct <= 50).sort((a, b) => groups(b) - groups(a))) if (names.length < 2 && !names.some((n) => sameSplit(n, f))) names.push(f);
+  if (!names.length) names.push(...splits.filter((f) => f.distinct <= 200).sort((a, b) => a.distinct - b.distinct).slice(0, 1));
+  const adds = !unsure && (!sums[0] ? !level : true);
   return [
-    ...(numbers.length ? numbers.map((f): ViewSpec => ({ chart: "stat", measure: f.name })) : [{ chart: "stat" } as ViewSpec]),
-    ...(date ? [{ chart: "area", ...measure, by: date.name } as ViewSpec] : []),
-    ...names.map((f, i): ViewSpec => ({ chart: i ? "table" : "bar", ...measure, by: f.name })),
+    ...(tiles.length ? tiles : [{}]).map((v): ViewSpec => ({ chart: "stat", ...v })),
+    ...(period ? [{ chart: adds ? "area" : "line", ...first, by: period.name } as ViewSpec] : []),
+    ...names.map((f, i): ViewSpec => ({ chart: i ? "table" : "bar", ...first, by: f.name })),
   ];
 }
 
@@ -97,14 +135,14 @@ export function buildBoard(spec: BoardSpec, table: Table, wanted: BoardState = s
   const views = spec.views?.length ? spec.views : proposeViews(table);
   const days = daysOf(state.range);
 
-  const isTrend = (v: ViewSpec): boolean => (v.chart === undefined || v.chart === "auto" || v.chart === "line" || v.chart === "area") && field(v.by)?.kind === "date" && !v.split;
+  const isTrend = (v: ViewSpec): boolean => (v.chart === undefined || v.chart === "auto" || v.chart === "line" || v.chart === "area") && (field(v.by)?.kind === "date" || field(v.by)?.order !== undefined) && !v.split;
   const mainAt = views.findIndex((v) => isTrend(v) && !v.title);
   const tile = state.measure ? views.find((v) => v.chart === "stat" && v.measure === state.measure) : undefined;
 
   const run = (view: ViewSpec, skip: string | null): { chart: ChartData | null; problems: Problem[] } => {
     const compares = state.compare && days > 0 && !view.split && !["combo", "histogram", "scatter"].includes(view.chart ?? "");
     // Two periods line up day by day, or in whole weeks.
-    const grain = compares && isTrend(view) && !view.grain && days % 7 !== 0 && field(view.by)?.grain === "day" ? { grain: "day" as const } : {};
+    const grain = compares && isTrend(view) && field(view.by)?.kind === "date" && !view.grain && days % 7 !== 0 && field(view.by)?.grain === "day" ? { grain: "day" as const } : {};
     const { range: _, compare: __, where: ___, ...rest } = spec;
     const made = build({ ...rest, ...(state.range ? { range: state.range } : {}), ...(compares ? { compare: "previous-period" as const } : {}), where: Object.fromEntries(Object.entries(state.where).filter(([k]) => k !== skip)), views: [{ ...view, ...grain }] }, table);
     return { chart: made.charts[0] ?? null, problems: made.problems.filter((p) => p.level === "error" && p.code !== "no-rows") };

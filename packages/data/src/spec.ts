@@ -29,6 +29,8 @@ export interface ViewSpec {
 
 export interface BoardSpec {
   source?: string;
+  /** The heading of the page. */
+  title?: string;
   fields?: Record<string, FieldSpec>;
   /** "last-30-days", or two days. Left out, everything. */
   range?: string | { from: string; to: string };
@@ -86,7 +88,7 @@ const offer = (word: unknown, options: readonly string[]): string => {
 const VIEW_KEYS: Record<keyof ViewSpec, readonly string[] | "column" | "number" | "boolean" | "text"> = {
   chart: ["auto", ...CHARTS], measure: "column", against: "column", by: "column", split: "column", agg: AGGS, grain: GRAINS, limit: "number", stacked: "boolean", baseline: ["zero", "data"], scale: ["linear", "log"], missing: ["gap", "zero"], title: "text",
 };
-const BOARD_KEYS: (keyof BoardSpec)[] = ["source", "fields", "range", "compare", "asOf", "where", "views"];
+const BOARD_KEYS: (keyof BoardSpec)[] = ["source", "title", "fields", "range", "compare", "asOf", "where", "views"];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && addDays(v, 0) === v;
 
@@ -112,6 +114,7 @@ export function checkShape(spec: unknown, table: Table): Problem[] {
         else if (!(Array.isArray(v) ? v : [v]).every((x) => typeof x === "string" && f.values.some((y) => String(y) === x))) bad("unknown-value", `where.${k}`, `"${k}" never holds ${(Array.isArray(v) ? v : [v]).map((x) => JSON.stringify(x)).join(" or ")}.`, offer(Array.isArray(v) ? v[0] : v, [...new Set(f.values.filter((y) => y !== null).map(String))].sort().slice(0, 20)));
       }
   }
+  if ((spec as BoardSpec).title !== undefined && typeof (spec as BoardSpec).title !== "string") bad("bad-value", "title", "title must be text.");
   if (views !== undefined && !Array.isArray(views)) bad("bad-value", "views", "views must be a list.");
   for (const [i, view] of (Array.isArray(views) ? views : []).entries()) {
     const at = `views[${i}]`;
@@ -204,7 +207,9 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
   }
   if (agg === "ratio" && measure && !measure.of) say("error", "no-parts", "agg", `${name} is not known to be one column over another.`, `"fields": { "${measure.name}": { "kind": "ratio", "of": ["...", "..."] } }`);
   if ((agg === "min" || agg === "max" || agg === "latest") && measure?.kind === "ratio") say("error", "ratio-only", "agg", `${name} is worked out after grouping, so it can only be a ratio.`, "Leave out agg.");
-  if (agg === "latest" && !date) say("warn", "no-date", "agg", `${name} is a level at a point in time and the table has no dates, so its rows are added up.`);
+  const weeks = agg === "latest" && !date ? table.fields.find((f) => f.order && f !== by && f !== split && new Set(rows.map((i) => f.values[i])).size > 1) : undefined;
+  if (weeks) say("error", "level-repeats", "agg", `${name} is a level at a point in time, and the table repeats it for each "${weeks.name}". Adding those up counts the same thing many times.`, `Show one: "where": { "${weeks.name}": "${weeks.order![weeks.order!.length - 1]}" }, or "by": "${weeks.name}".`);
+  else if (agg === "latest" && !date) say("warn", "no-date", "agg", `${name} is a level at a point in time and the table has no dates, so its rows are added up.`);
 
   const grain = date ? (view.grain ?? pickGrain(date, rows, range)) : null;
   if (view.grain && date?.grain && GRAINS.indexOf(view.grain) < GRAINS.indexOf(date.grain)) say("error", "finer-than-data", "grain", `The dates are by ${date.grain}, so there is nothing to show by ${view.grain}.`, `"grain": "${date.grain}"`);

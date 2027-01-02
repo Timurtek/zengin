@@ -20,6 +20,8 @@ Request: $ARGUMENTS
    npx -y @zenginui/cli show data.csv --measure revenue --by product      # one question: one chart
    ```
 
+   Send it on its own, in Bash where there is one: joined to other commands, it may need approval.
+
    If it answers that it does not know `show`, the version is too old: use `@zenginui/cli@latest`.
 3. **Read what it printed.** It lists what it took each column to mean. If one is wrong, or the currency is missing, correct it (below) and run it again.
 4. **Answer with the numbers it printed**: the finding first, then the dates it covers, then the path of the file. Mention anything under "Worth knowing" that changes how the numbers should be read. Say which numbers moved, never why: the table does not hold causes.
@@ -31,9 +33,10 @@ Request: $ARGUMENTS
 | `--currency USD` | Amounts that carry no currency. Ask if the data does not make it clear |
 | `--range last-30-days --compare` | A period against the one before |
 | `--where region=North` | Only some rows |
-| `--title "Q3 sales"` | The heading |
+| `--title "Renewables grew from 4% to 39%"` | The heading. Say the finding, with numbers the command printed |
 | `--lower-is-better refunds` | On a board, a fall is good news |
-| `--split`, `--chart`, `--agg`, `--grain` | One chart, in more detail. `show --help` lists the values |
+| `--agg rows` | How many rows: orders, tickets, openings |
+| `--split`, `--chart`, `--grain` | One chart, in more detail. `show --help` lists the values |
 | `--json` | Everything it read and computed, and no page |
 
 ## Choosing the charts yourself
@@ -43,6 +46,7 @@ Put them in a spec when the user asks for particular ones, or when a column was 
 ```json
 {
   "source": "data.csv",
+  "title": "Q3 sales",
   "fields": { "revenue": { "kind": "money", "currency": "USD" }, "zip": { "kind": "category" } },
   "range": "last-90-days",
   "compare": "previous-period",
