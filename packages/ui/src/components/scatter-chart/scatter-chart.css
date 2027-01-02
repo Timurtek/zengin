@@ -1,0 +1,14 @@
+/* A scatter: dots you can see through where they pile up, and a ring that moves from one to the next. */
+.z-chart circle.z-scatter__dot { fill-opacity: 0.55; stroke: currentColor; stroke-opacity: 0.9; stroke-width: 1; }
+.z-chart .z-scatter__dots[data-many] circle.z-scatter__dot { fill-opacity: 0.35; stroke-opacity: 0.7; }
+.z-scatter__dots { transition: opacity var(--duration-normal) var(--ease-standard); }
+.z-scatter__dots[data-dim] { opacity: 0.45; }
+.z-scatter__ring { opacity: 0; pointer-events: none; transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-normal) var(--ease-emphasized); }
+.z-scatter__ring[data-on] { opacity: 1; }
+.z-scatter__ring circle { stroke: var(--color-surface); stroke-width: 2; }
+.z-scatter__ring .z-chart__halo { fill: currentColor; stroke: none; opacity: 0.2; }
+.z-chart .z-scatter__readout, .z-chart .z-scatter__readout[data-on] { transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-slow) var(--ease-emphasized); }
+
+@media (prefers-reduced-motion: reduce) {
+  .z-scatter__dots, .z-scatter__ring, .z-chart .z-scatter__readout, .z-chart .z-scatter__readout[data-on] { transition: none; }
+}

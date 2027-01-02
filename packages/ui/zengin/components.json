@@ -1522,7 +1522,7 @@
       },
       "height": {
         "type": "number",
-        "default": 220
+        "default": 240
       },
       "area": {
         "type": "boolean",
@@ -1536,6 +1536,35 @@
         ],
         "default": "smooth"
       },
+      "dates": {
+        "type": "array"
+      },
+      "baseline": {
+        "type": "enum",
+        "values": [
+          "auto",
+          "zero"
+        ],
+        "default": "auto"
+      },
+      "partial": {
+        "type": "boolean",
+        "default": false
+      },
+      "notes": {
+        "type": "array"
+      },
+      "peak": {
+        "type": "boolean",
+        "default": false
+      },
+      "endLabels": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
       "showGrid": {
         "type": "boolean",
         "default": true
@@ -1544,11 +1573,29 @@
         "type": "boolean",
         "default": true
       },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
       "formatValue": {
         "type": "function"
       },
       "aria-label": {
         "type": "string"
+      },
+      "stacked": {
+        "type": "boolean",
+        "default": false
+      },
+      "share": {
+        "type": "boolean",
+        "default": false
+      },
+      "cursor": {
+        "type": "string"
+      },
+      "onCursorChange": {
+        "type": "function"
       }
     },
     "className": {
@@ -1573,7 +1620,8 @@
     },
     "states": [
       "default",
-      "hover"
+      "hover",
+      "focus-visible"
     ],
     "extends": "div"
   },
@@ -1597,7 +1645,10 @@
       },
       "height": {
         "type": "number",
-        "default": 220
+        "default": 240
+      },
+      "format": {
+        "type": "unknown"
       },
       "showGrid": {
         "type": "boolean",
@@ -1607,11 +1658,36 @@
         "type": "boolean",
         "default": true
       },
+      "stacked": {
+        "type": "boolean",
+        "default": false
+      },
+      "share": {
+        "type": "boolean",
+        "default": false
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
       "formatValue": {
         "type": "function"
       },
       "aria-label": {
         "type": "string"
+      },
+      "joined": {
+        "type": "boolean",
+        "default": false
+      },
+      "dates": {
+        "type": "unknown"
+      },
+      "cursor": {
+        "type": "string"
+      },
+      "onCursorChange": {
+        "type": "function"
       }
     },
     "className": {
@@ -1636,7 +1712,8 @@
     },
     "states": [
       "default",
-      "hover"
+      "hover",
+      "focus-visible"
     ],
     "extends": "div"
   },
@@ -2714,6 +2791,324 @@
       "default",
       "disabled",
       "invalid"
+    ]
+  },
+  {
+    "name": "BarList",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "BarList"
+    },
+    "extends": "div",
+    "props": {
+      "items": {
+        "type": "node"
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "beforeLabel": {
+        "type": "node",
+        "default": "The period before"
+      },
+      "higherIsBetter": {
+        "type": "boolean",
+        "default": true
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "unknown"
+      },
+      "aria-label": {
+        "type": "string"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "@tremor/react#BarList"
+    ]
+  },
+  {
+    "name": "DonutChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "DonutChart"
+    },
+    "extends": "div",
+    "props": {
+      "parts": {
+        "type": "node"
+      },
+      "label": {
+        "type": "node"
+      },
+      "size": {
+        "type": "number",
+        "default": 200
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "aria-label": {
+        "type": "string"
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "unknown"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "recharts#PieChart",
+      "@tremor/react#DonutChart"
+    ]
+  },
+  {
+    "name": "MapChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "MapChart"
+    },
+    "extends": "div",
+    "props": {
+      "area": {
+        "type": "enum",
+        "values": [
+          "us-states",
+          "world"
+        ],
+        "default": "us-states"
+      },
+      "places": {
+        "type": "node"
+      },
+      "spots": {
+        "type": "node"
+      },
+      "label": {
+        "type": "string"
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "aria-label": {
+        "type": "string"
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "unknown"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ]
+  },
+  {
+    "name": "ScatterChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "ScatterChart"
+    },
+    "extends": "div",
+    "props": {
+      "points": {
+        "type": "node"
+      },
+      "xLabel": {
+        "type": "string"
+      },
+      "yLabel": {
+        "type": "string"
+      },
+      "height": {
+        "type": "number",
+        "default": 300
+      },
+      "xFormat": {
+        "type": "unknown"
+      },
+      "yFormat": {
+        "type": "unknown"
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "aria-label": {
+        "type": "string"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "omits": [
+      "children"
+    ],
+    "replaces": [
+      "recharts#ScatterChart",
+      "@tremor/react#ScatterChart"
+    ]
+  },
+  {
+    "name": "Board",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "Board"
+    },
+    "extends": "div",
+    "props": {
+      "title": {
+        "type": "node"
+      },
+      "eyebrow": {
+        "type": "node"
+      },
+      "data": {
+        "type": "node"
+      },
+      "spec": {
+        "type": "node"
+      },
+      "status": {
+        "type": "enum",
+        "values": [
+          "ready",
+          "loading",
+          "error"
+        ],
+        "default": "ready"
+      },
+      "updatedAt": {
+        "type": "node"
+      },
+      "onRetry": {
+        "type": "function"
+      },
+      "source": {
+        "type": "string"
+      },
+      "lowerIsBetter": {
+        "type": "node"
+      },
+      "saveInUrl": {
+        "type": "boolean",
+        "default": false
+      },
+      "onStateChange": {
+        "type": "function"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
     ]
   }
 ]

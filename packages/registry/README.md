@@ -38,7 +38,7 @@ Items are built, never hand-written. Components come from `packages/ui/src/compo
 | Item type | Examples | Installs |
 | --- | --- | --- |
 | `component` | `button`, `dialog`, `tabs` | TSX and CSS under `src/components/ui`, the story, the manifest entry, the barrel export, the stylesheet import |
-| `template` | `blank`, `marketing`, `review`, `saas`, `chat`, `auth`, `docs`, `storefront` | App files under `src/` plus `index.html`; depends on the components it uses |
+| `template` | `blank`, `marketing`, `review`, `saas`, `chat`, `auth`, `docs`, `storefront`, `marketing-report`, `saas-metrics` | App files under `src/` plus `index.html`; depends on the components it uses |
 | `lib` | `lib-cx`, `lib-chart`, `lib-markdown` | `src/lib/<name>.ts`; every file in `packages/ui/src/internal` is one, named `lib-<file>` so it cannot collide with a component, and components depend on the ones they import |
 | `definitions` | `foundation` | `zengin/tokens.json`, `zengin/tokens.dark.json`, `src/styles/base.css` |
 | `theme` | `brutal`, `default`, `meadow`, `plex`, `spec-sheet`, `zengin` | `src/theme/brand.css`, replacing the current one, plus the theme's fonts link in `index.html` |

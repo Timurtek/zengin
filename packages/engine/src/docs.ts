@@ -6,7 +6,7 @@ export type RuleFamily = "foundation" | "contract" | "substitution";
 export const RULE_DOCS: Record<RuleId, { family: RuleFamily; description: string }> = {
   "color-literal": {
     family: "foundation",
-    description: "A color literal (hex, rgb, oklch, named) in a class, inline style or CSS where a token reference is required. In 'semantic' mode, Tailwind palette utilities such as bg-red-500 are violations too. A literal that equals a token's value is still a violation: it will not follow theme changes. The fix is matched against the project's brand (src/theme/brand.css) where it overrides a token, the token files elsewhere, light values first and dark after.",
+    description: "A color literal (hex, rgb, oklch, named) in a class, inline style, color prop or CSS where a token reference is required. Color props are SVG paint (fill, stroke, stopColor) on components and on SVG whose shapes are computed, and color props, data, config and series on components, followed through constants in the same file; named colors count only in SVG paint, and artwork (an <svg> whose shapes are all written down, such as a logo) and masks are skipped. In 'semantic' mode, Tailwind palette utilities such as bg-red-500 are violations too. A literal that equals a token's value is still a violation: it will not follow theme changes. The fix is matched against the project's brand (src/theme/brand.css) where it overrides a token, the token files elsewhere, light values first and dark after.",
   },
   "spacing-literal": {
     family: "foundation",

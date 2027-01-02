@@ -63,8 +63,13 @@ Every component renders its variant props as `data-*` attributes and the stylesh
 | `Progress` | `value`, `max`, `label`, `showValue`, `size` sm, md, `tone` primary, neutral, success, warning, danger. Indeterminate without a value. | determinate, indeterminate |
 | `Separator` | `orientation` horizontal, vertical. `label`. `decorative`. | |
 | `TextArea` | `label`, `description`, `error`, `size` sm, md, lg, `resize` none, vertical, both, `rows`, plus every `<textarea>` prop. | hover, focus-visible, disabled, readonly, invalid |
-| `LineChart` | `series` (name, values, tone), `labels`, `height`, `area`, `curve` linear, smooth, `showGrid`, `showAxis`, `formatValue`, `aria-label`. Hover shows every series at the nearest point. | default, hover |
-| `BarChart` | `series`, `labels`, `height`, `showGrid`, `showAxis`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
+| `LineChart` | `series` (name, values, tone), `labels`, `height`, `area`, `curve` linear, smooth, `dates` (true spacing in time), `format` (`"percent"`, `{ currency }`), `baseline` auto, zero, `partial`, `notes`, `peak`, `endLabels`, `showGrid`, `showAxis`, `showTable`, `formatValue`, `aria-label`. A series with `compare` is the period measured against. Hover shows every series at the nearest point. | default, hover |
+| `Board` | `title`, `data` (rows, CSV text or a table), `spec`, `status` ready, loading, error, `updatedAt`, `onRetry`, `eyebrow`, `source`, `lowerIsBetter`, `saveInUrl`, `onStateChange`. A live dashboard: see below. | loading, refreshing, error, stale, empty |
+| `BarChart` | `series`, `labels`, `height`, `stacked`, `share`, `showGrid`, `showAxis`, `showTable`, `format`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
+| `BarList` | `items` (name, value, `before`, `now`, `selectable`), `format`, `formatValue`, `beforeLabel`, `higherIsBetter`, `onSelect`, `selected`, `aria-label`. A ranking with readable names. | default, selected, no data |
+| `DonutChart` | `parts` (name, value, tone), `label`, `size`, `format`, `formatValue`, `onSelect`, `selected`, `showTable`, `aria-label`. Five parts at most read well. | default, hover, selected |
+| `ScatterChart` | `points` (x, y, name, group), `xLabel`, `yLabel`, `xFormat`, `yFormat`, `height`, `showTable`, `aria-label`. | default, hover |
+| `MapChart` | `area` us-states, world. `places` (a code or an English name, and a value) shades regions; `spots` (lat, lon, name, value) draws dots. `label`, `format`, `onSelect`, `selected`, `showTable`, `aria-label`. No tiles, key or network. | default, hover, selected, no data |
 | `Sparkline` | `values`, `tone`, `height`, `area`, `aria-label`. Sets `data-trend` up, down or flat. | |
 | `Markdown` | `text`, `streaming`. The subset models produce: paragraphs, headings, lists, fenced code (as `CodeBlock`), quotes, pipe tables (as `Table`), inline code, bold, italic, links. Never raw HTML. | default, streaming |
 | `CodeBlock` | `code`, `language`, `showCopy`. | default, copied |
@@ -98,7 +103,39 @@ Ten components in the shape of AI Elements, taking the Vercel AI SDK's message p
 
 ## Charts, motion and breakpoints
 
-The charts are SVG drawn at the container's real width, with colors from the tone tokens and no charting library; `src/styles/chart.css` is their shared foundation. `src/styles/motion.css` holds the enter presets: `z-enter-fade`, `z-enter-rise`, `z-enter-scale`, and `z-stagger` for children arriving in order, all on the duration and easing tokens and all collapsing to a fade under reduced motion. `breakpoint.sm` to `breakpoint.xl` in `tokens.json` are the widths layouts change at; media queries cannot read custom properties, so they document the values to write.
+Every chart, with live examples: [zengin.timurtek.com/docs/charts](https://zengin.timurtek.com/docs/charts/). The charts are SVG drawn at the container's real width, with no charting library. Untoned series take `color.primary`, then `color.series-2` to `color.series-5`, which never mean a status; past five they are neutral. `null` is a missing value and draws nothing. Arrow keys step through the values, and every chart carries them as a table, visible with `showTable`; `src/styles/chart.css` is their shared foundation. `src/styles/motion.css` holds the enter presets: `z-enter-fade`, `z-enter-rise`, `z-enter-scale`, and `z-stagger` for children arriving in order, all on the duration and easing tokens and all collapsing to a fade under reduced motion. `breakpoint.sm` to `breakpoint.xl` in `tokens.json` are the widths layouts change at; media queries cannot read custom properties, so they document the values to write.
+
+### A live board
+
+`Board` takes a table and a short description of it, and draws the dashboard: key numbers, charts that filter each other, one cursor through time, printing, and saving as PNG, SVG or CSV. Changes are worked out by [`@zenginui/data`](../data/README.md), which refuses the misleading ones.
+
+It never fetches. Your app owns the connection, and tells the board how the last load went:
+
+```tsx
+import { useQuery } from "@tanstack/react-query";
+import { Board } from "@zenginui/ui";
+
+const spec = {
+  fields: { revenue: { kind: "money", currency: "USD" } },
+  range: "last-30-days",
+  compare: "previous-period",
+  views: [
+    { chart: "stat", measure: "revenue" },
+    { chart: "area", measure: "revenue", by: "date" },
+    { chart: "bar", measure: "revenue", by: "product" },
+  ],
+} as const;
+
+export function Sales() {
+  const sales = useQuery({ queryKey: ["sales"], queryFn: () => fetch("/api/sales").then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText)))), refetchInterval: 60_000 });
+  return <Board title="Sales" data={sales.data} spec={spec} status={sales.isFetching ? "loading" : sales.isError ? "error" : "ready"} updatedAt={sales.dataUpdatedAt || undefined} onRetry={() => void sales.refetch()} saveInUrl />;
+}
+```
+
+- While rows are loaded again, or when that fails, the last good ones stay, with their age. Only a first load shows a skeleton.
+- A list ignores the filter on its own column, so the name you picked stays among the others.
+- `saveInUrl` keeps the choices in the address, including the names filtered by. Leave it out if those names are private.
+- The rows are in the browser, filtered or not. Send only what the reader may see, and add them up on the server past about 50,000.
 
 ## Storybook
 

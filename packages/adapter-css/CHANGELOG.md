@@ -1,5 +1,13 @@
 # @zenginui/adapter-css
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [74d9edc]
+- Updated dependencies [74d9edc]
+  - @zenginui/engine@0.10.0
+
 ## 0.7.0
 
 ### Minor Changes

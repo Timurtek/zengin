@@ -1,10 +1,13 @@
 import { Badge, Button, Icon, Markdown, Sheet, TextField, Tooltip } from "@zenginui/ui";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { DOCS, headingsOf, SECTIONS, type Doc } from "./content";
 
 const SITE = "https://zengin.timurtek.com";
 const REPO = "https://github.com/Timurtek/zengin";
 const EXTERNAL = { target: "_blank", rel: "noreferrer" } as const;
+
+/** The live charts load with the pages that show one; the rest of the docs is prose. */
+const Demo = lazy(() => import("./demos"));
 
 type Theme = "light" | "dark";
 
@@ -167,7 +170,7 @@ export function App() {
           />
           <div className="docs__actions">
             <Badge tone="neutral" variant="outline" size="sm">
-              v0.2
+              v0.3
             </Badge>
             <Tooltip content={theme === "light" ? "Switch to dark" : "Switch to light"}>
               <Button variant="ghost" size="sm" onClick={toggleTheme} aria-label="Toggle theme" leadingIcon={theme === "light" ? <Icon.Moon /> : <Icon.Sun />} />
@@ -201,7 +204,18 @@ export function App() {
                 go(slug);
               }}
             >
-              <Markdown text={body} />
+              {/* A `{{name}}` line in a page is a live chart. Splitting on it leaves prose at the even places. */}
+              {body.split(/^\{\{([a-z]+)\}\}$/m).map((part, i) =>
+                i % 2 === 0 ? (
+                  <Markdown key={i} text={part} />
+                ) : (
+                  <div key={i} className="demo" data-demo={part}>
+                    <Suspense fallback={null}>
+                      <Demo name={part} />
+                    </Suspense>
+                  </div>
+                ),
+              )}
             </article>
             <nav className="docs__pager" aria-label="Previous and next">
               {prev ? (

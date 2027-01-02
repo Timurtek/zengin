@@ -19,7 +19,7 @@ export interface Heading {
   id: string;
 }
 
-export const SECTIONS = ["Getting started", "The engine", "Where it runs", "Making it yours", "Reference"] as const;
+export const SECTIONS = ["Getting started", "The engine", "Where it runs", "Making it yours", "Charts and dashboards", "Reference"] as const;
 
 export const DOCS: Doc[] = [
   // ---------------------------------------------------------------- Getting started
@@ -77,13 +77,14 @@ Node 20 or newer, React 18 or 19. Vite is the default; pass \`--framework next\`
 | \`src/theme/brand.css\` | The brand, as token overrides. The only file where a literal is allowed. |
 | \`zengin.config.yaml\` | How strictly the definitions apply. |
 | \`.mcp.json\` | The MCP server, so an agent can check its own work. |
+| \`AGENTS.md\`, \`CLAUDE.md\` | What an agent reads first: the components, the tokens and the check, generated from \`zengin/\`. |
 | \`stories/\` | Storybook, with a theme toolbar. |
 
 The generator runs the engine on the result before it returns. A fresh project reports zero violations.
 
 ## The templates
 
-\`--template\` takes one of: \`blank\`, \`marketing\`, \`review\`, \`saas\`, \`chat\`, \`auth\`, \`docs\`, \`storefront\`. Each arrives on seeded mock data, so the screens have something in them on the first run.
+\`--template\` takes one of: \`blank\`, \`marketing\`, \`review\`, \`saas\`, \`chat\`, \`auth\`, \`docs\`, \`storefront\`, \`marketing-report\`, \`saas-metrics\`. Each arrives on seeded mock data, so the screens have something in them on the first run.
 
 \`\`\`bash
 npm create zengin@latest acme -- --template docs --theme brutal
@@ -284,7 +285,7 @@ Seven rule kinds in three families. Each one answers a different way of leaving 
 
 ## Foundation: the tokens
 
-**\`color-literal\`** finds a color literal where a token reference is required, in a class, an inline style or CSS. Hex, \`rgb()\`, \`oklch()\` and named colors all count. A literal that happens to equal a token's value is still a violation, because it will not follow a theme change. That is the whole point of the rule, and it is the one people argue with until the first rebrand.
+**\`color-literal\`** finds a color literal where a token reference is required, in a class, an inline style, a prop that paints or CSS. Props that paint are \`stroke="#8884d8"\` on a chart, a \`COLORS\` array behind \`fill={COLORS[i]}\`, a color in a chart's \`config\` or \`data\`, and SVG drawn from data. Artwork, an SVG whose shapes are all written down, keeps its own colors. Hex, \`rgb()\`, \`oklch()\` and named colors all count. A literal that happens to equal a token's value is still a violation, because it will not follow a theme change. That is the whole point of the rule, and it is the one people argue with until the first rebrand.
 
 The fix is matched against what the project paints: the brand's values where \`src/theme/brand.css\` sets them, the token files' elsewhere, light first and then dark. In a project whose brand makes primary \`#1E6B3C\`, that literal is \`color.primary\`, and its dark lime is \`color.primary\` too. The message says where the value it matched lives: the project's brand, the default theme, or dark.
 
@@ -624,6 +625,8 @@ It derives a full palette, checks every foreground and background pair against W
 
 \`--radius sharp|soft|round\` sets the corner scale in the same pass.
 
+The palette includes [colors for charts](#charts). For a brand made before those existed, \`npx zengin brand --charts\` adds them and changes nothing else.
+
 ## Why this works
 
 Every component reads \`var(--color-primary)\`, never \`#D7472F\`. That indirection is what the \`color-literal\` rule exists to protect, and this is the payoff: the brand is one file, and changing it changes everything at once, with the engine telling you about any file that will not follow.
@@ -674,7 +677,7 @@ Zengin UI exports \`Icon\`, a vocabulary of 63 named glyphs, and the components 
     isNew: true,
     body: `# Figma
 
-Zengin UI has a Figma file: [Zengin Design System on the Figma Community](https://www.figma.com/community/file/1690362604194768605). Duplicate it and you have the variables, six themes, the text styles and all 39 components, each with the props the code has.
+Zengin UI has a Figma file: [Zengin Design System on the Figma Community](https://www.figma.com/community/file/1690362604194768605). Duplicate it and you have the variables, six themes, the text styles and 39 components, each with the props the code has. The newest ones, such as \`Board\` and \`MapChart\`, are in the code and not in the file yet.
 
 It is generated, not redrawn. That is the only way a design file stays true: the variables come from \`zengin/tokens.json\` and \`tokens.dark.json\`, and the components are built against \`zengin/components.json\`, the same files the engine checks code against.
 
@@ -1036,6 +1039,439 @@ that upgrade could overwrite would not be yours.
 [CLI reference](#cli-reference).`,
   },
 
+  // ---------------------------------------------------------------- Charts and dashboards
+  {
+    slug: "charts",
+    section: "Charts and dashboards",
+    title: "Charts",
+    summary: "Eight chart components in your brand's colors, with examples you can hover.",
+    isNew: true,
+    body: `# Charts
+
+Eight charts come with Zengin UI. They are plain SVG with no charting library behind them, and they take their colors from your tokens, in light and in dark. Hover to read a value, or focus a chart and use the arrow keys.
+
+\`\`\`tsx
+import { LineChart } from "@zenginui/ui";
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+
+export function Revenue() {
+  return (
+    <LineChart
+      aria-label="Revenue by month"
+      labels={months}
+      series={[
+        { name: "This year", values: [31200, 33800, 32900, 38400, 41200, 46800] },
+        { name: "Last year", compare: true, values: [28100, 29400, 30200, 31800, 33500, 35100] },
+      ]}
+      format={{ currency: "USD" }}
+      area
+    />
+  );
+}
+\`\`\`
+
+{{line}}
+
+All the numbers on this page are sample data.
+
+## Which one
+
+| To show | Use |
+| --- | --- |
+| Change over time | \`LineChart\`, with \`area\` for one amount |
+| How a mix changes over time | \`LineChart\` with \`share\` |
+| Amounts for a few names or periods | \`BarChart\` |
+| A ranking, with each name readable | \`BarList\` |
+| Parts of one whole, five at most | \`DonutChart\` |
+| Whether two numbers move together | \`ScatterChart\` |
+| Where there is more | \`MapChart\` |
+| One number and its trend | \`StatTile\`, or \`Sparkline\` beside your own text |
+| All of it, filtering together | \`Board\`, on [its own page](#dashboards) |
+
+If you have a table and not an idea, [let the rules choose](#show).
+
+## Shares of 100%
+
+\`stacked\` piles the parts of a total up. \`share\` does the same and makes every point fill 100%, so you see the mix and not the growth. The panel still gives the amounts. Both work on \`LineChart\` and \`BarChart\`.
+
+{{share}}
+
+\`\`\`tsx
+import { LineChart } from "@zenginui/ui";
+
+export const Mix = () => (
+  <LineChart
+    aria-label="Share of revenue by channel"
+    share
+    endLabels
+    labels={["Q1", "Q2", "Q3", "Q4"]}
+    series={[
+      { name: "Online", values: [52, 58, 61, 66] },
+      { name: "Wholesale", values: [40, 38, 34, 30] },
+      { name: "Subscriptions", values: [8, 19, 33, 52] },
+    ]}
+  />
+);
+\`\`\`
+
+## Ranked lists
+
+\`BarList\` is the one to reach for when people need to read the names. Give an item \`before\` and it shows the change. Set \`higherIsBetter={false}\` for refunds or churn, so a fall is the good news.
+
+{{list}}
+
+\`\`\`tsx
+import { BarList } from "@zenginui/ui";
+
+export const Products = () => (
+  <BarList
+    aria-label="Revenue by product"
+    format={{ currency: "USD" }}
+    items={[
+      { name: "Gift box", value: 18400, before: 13900 },
+      { name: "House blend", value: 15200, before: 15900 },
+      { name: "Decaf", value: 6100, before: 5200 },
+    ]}
+  />
+);
+\`\`\`
+
+## Parts of a whole
+
+{{donut}}
+
+\`\`\`tsx
+import { DonutChart } from "@zenginui/ui";
+
+export const Plans = () => (
+  <DonutChart
+    aria-label="Customers by plan"
+    label="Customers"
+    parts={[
+      { name: "Starter", value: 420 },
+      { name: "Team", value: 260 },
+      { name: "Business", value: 90 },
+    ]}
+  />
+);
+\`\`\`
+
+Past five parts, fold the rest into one toned \`neutral\`, or use a \`BarList\`.
+
+## Two numbers at once
+
+{{scatter}}
+
+\`\`\`tsx
+import { ScatterChart } from "@zenginui/ui";
+
+export const Spend = () => (
+  <ScatterChart
+    aria-label="Orders against ad spend"
+    xLabel="Spend"
+    yLabel="Orders"
+    xFormat={{ currency: "USD" }}
+    points={[
+      { x: 1200, y: 64, name: "Spring sale", group: "Search" },
+      { x: 2100, y: 98, name: "Gift guide", group: "Social" },
+    ]}
+  />
+);
+\`\`\`
+
+## Maps
+
+\`MapChart\` shades US states or countries, or draws a dot for each latitude and longitude. The outlines are in the package, so there is no map service, no key and no request.
+
+{{map}}
+
+\`\`\`tsx
+import { MapChart } from "@zenginui/ui";
+
+export const Sales = () => (
+  <MapChart
+    aria-label="Sales by state"
+    area="us-states"
+    label="Sales"
+    format={{ currency: "USD" }}
+    places={[
+      { place: "TX", value: 48200 },
+      { place: "California", value: 61300 },
+      { place: "NY", value: 39800 },
+    ]}
+  />
+);
+
+export const Stores = () => <MapChart aria-label="Our stores" area="us-states" label="Stores" spots={[{ lat: 30.27, lon: -97.74, name: "Austin" }]} />;
+\`\`\`
+
+A place is a two-letter code or an English name. There are no county, city or ZIP maps, and no zoom. Countries too small for the outline, such as Singapore, are listed under the map.
+
+## The same everywhere
+
+- **\`format\`** is plain data: \`"number"\`, \`"percent"\` (0.12 reads as 12%) or \`{ currency: "USD" }\`. The axis shortens, the panel does not. \`formatValue\` takes a function when none of these fit.
+- **\`null\`** is a missing value. It draws nothing and reads "No data". It is never zero.
+- **\`aria-label\`** is required. Every chart also carries its values as a table for screen readers, and \`showTable\` shows it to everyone.
+- **\`cursor\` and \`onCursorChange\`** share one cursor between line and bar charts of the same period.
+- **\`partial\`** on a line says the last period is still running: it is drawn dashed and reads "so far".
+- **\`onSelect\` and \`selected\`** turn the parts of a \`BarList\`, \`DonutChart\` or \`MapChart\` into buttons, to filter the rest of the page.
+
+Motion stops for readers who ask their system for less of it.
+
+## Colors from your brand
+
+The first series is your primary. The next four are \`--color-series-2\` to \`--color-series-5\`. \`zengin brand\` works them out from the primary: far enough apart for color-blind readers, visible on your background, and away from the colors that mean danger, success and warning. If you already have a brand file:
+
+\`\`\`bash
+npx zengin brand --charts
+\`\`\`
+
+It adds those colors and changes nothing else. Edit them afterwards if you like; a file that sets its own is left alone.
+
+Colors run out at five on purpose. Past that, a reader is matching swatches and not reading a chart, so further series are neutral.
+
+## Next
+
+[A live dashboard](#dashboards).`,
+  },
+  {
+    slug: "dashboards",
+    section: "Charts and dashboards",
+    title: "Dashboards",
+    summary: "A board that filters itself, from rows your app already has.",
+    isNew: true,
+    body: `# Dashboards
+
+\`Board\` takes rows and draws the dashboard: key numbers, charts that filter each other, a date range, a comparison, printing, and saving any chart as PNG, SVG or CSV. Click a product below and everything else narrows to it.
+
+{{board}}
+
+Sample data.
+
+## Give it rows
+
+\`\`\`tsx
+import { Board } from "@zenginui/ui";
+
+const spec = {
+  fields: { revenue: { kind: "money", currency: "USD" } },
+  range: "last-30-days",
+  compare: "previous-period",
+  views: [
+    { chart: "stat", measure: "revenue" },
+    { chart: "stat", measure: "orders" },
+    { chart: "area", measure: "revenue", by: "date" },
+    { chart: "bar", measure: "revenue", by: "product" },
+    { chart: "donut", measure: "orders", by: "channel" },
+  ],
+} as const;
+
+export function Sales({ rows }: { rows: Record<string, unknown>[] }) {
+  return <Board title="Sales" data={rows} spec={spec} />;
+}
+\`\`\`
+
+\`data\` is a list of objects, CSV text, or a table read with \`@zenginui/data\`. Leave \`spec\` out and the board works out what the columns mean and proposes its own views.
+
+Keep the same \`data\` between renders, and define \`spec\` outside the component.
+
+## Keep it live
+
+The board never fetches. Your app owns the connection and tells the board how the last load went:
+
+| Prop | What it does |
+| --- | --- |
+| \`status\` | \`ready\`, \`loading\` or \`error\`. With data already here, the last good numbers stay on screen |
+| \`updatedAt\` | When the data was taken, shown as an age, so old numbers look old |
+| \`onRetry\` | Adds a Try again button |
+| \`lowerIsBetter\` | Columns where a fall is good news: \`["refunds"]\` |
+| \`saveInUrl\` | Keeps the reader's choices in the web address, so a link opens the same view |
+
+Two things to know before you ship one:
+
+- **The rows are in the browser**, whether or not a filter shows them. Send only what the reader may see.
+- **Past about 50,000 rows** a click takes around half a second. Add them up on the server first.
+
+With \`saveInUrl\`, the names someone filters by are in the address. Leave it off if those are private.
+
+## Start from a finished one
+
+Two templates are dashboards you can hand over:
+
+\`\`\`bash
+npm create zengin@latest report -- --template marketing-report
+npm create zengin@latest metrics -- --template saas-metrics
+\`\`\`
+
+**marketing-report** covers revenue, spend, revenue per dollar spent and cost per sale, by campaign and channel, with room for notes. **saas-metrics** covers recurring revenue, customers, churn and trials, by plan and region. Both open a CSV with the same column names without uploading it, and both print on two pages.
+
+## The numbers on their own
+
+\`@zenginui/data\` is the part that reads, chooses, refuses and adds up. It has no dependencies and no interface, so it runs on a server too:
+
+\`\`\`ts
+import { build, readTable, recommend } from "@zenginui/data";
+
+const table = readTable("date,product,revenue\\n2026-12-01,Mug,120\\n2026-12-02,Mug,90\\n2026-12-02,Tee,210\\n", {
+  fields: { revenue: { kind: "money", currency: "USD" } },
+});
+
+table.notices; // every doubt it had while reading, with the fix
+recommend(table); // the charts that fit, best first, with reasons
+const { ok, problems, charts } = build({ views: [{ chart: "bar", measure: "revenue", by: "product" }] }, table);
+\`\`\`
+
+## Next
+
+[From a file to a page](#show), with no code at all.`,
+  },
+  {
+    slug: "show",
+    section: "Charts and dashboards",
+    title: "Show a table",
+    summary: "One command from a CSV file to a chart or a dashboard.",
+    isNew: true,
+    body: `# Show a table
+
+\`zengin show\` turns a CSV or JSON file into a page: one HTML file that opens with a double-click, in your project's brand.
+
+\`\`\`bash
+npx zengin show sales.csv                                  # one chart, the one that fits
+npx zengin show sales.csv --board                          # a dashboard
+npx zengin show sales.csv --measure revenue --by product   # your choice of columns
+npx zengin show sales.csv --split channel --share          # how the mix changes, as shares of 100%
+npx zengin show stores.csv --chart map                     # states, countries, or latitude and longitude
+\`\`\`
+
+Outside a Zengin project, use \`npx @zenginui/cli show sales.csv\`.
+
+There is no model in it. Fixed rules read the columns, pick the chart and do the sums, so the same file always gives the same page.
+
+## Read what it prints
+
+It lists what it took every column to mean, and anything it was unsure of. This is the part to check: a store number read as an amount would be wrong in every chart. Correct one in a spec:
+
+\`\`\`json
+{
+  "source": "sales.csv",
+  "title": "Q3 sales",
+  "fields": {
+    "amt": { "kind": "money", "currency": "USD", "label": "Revenue" },
+    "zip": { "kind": "category" }
+  },
+  "range": "last-90-days",
+  "compare": "previous-period",
+  "views": [
+    { "chart": "stat", "measure": "amt" },
+    { "chart": "area", "measure": "amt", "by": "date" },
+    { "chart": "bar", "measure": "amt", "by": "product" }
+  ]
+}
+\`\`\`
+
+\`\`\`bash
+npx zengin show --spec q3.json
+\`\`\`
+
+Several views make a board. The kinds are \`date\`, \`money\`, \`count\`, \`number\`, \`rate\`, \`ratio\`, \`category\`, \`id\` and \`text\`.
+
+## Useful options
+
+| Option | For |
+| --- | --- |
+| \`--currency USD\` | Amounts that carry no currency |
+| \`--range last-30-days --compare\` | A period against the one before |
+| \`--where region=North\` | Only some rows |
+| \`--as-of 2026-12-30\` | The day the data was taken, which is not over yet |
+| \`--lower-is-better refunds\` | On a board, a fall is good news |
+| \`--title "…"\` | Your own heading. Otherwise the chart states what it found |
+| \`--brand <file>\`, \`--no-brand\` | Another brand, or none |
+| \`--json\` | Everything it read and computed, and no page |
+
+\`npx zengin show --help\` lists them all.
+
+## Before you share the page
+
+- **One chart** holds the grouped numbers, not your rows.
+- **A board** holds the rows of the columns it uses, because its filters need them. The command names those columns. Read that list before you send the file.
+- Emails and phone numbers are charted only when a spec names them. Other personal details, such as customer names, are not held back.
+
+The page loads nothing from the network except fonts, when your brand takes them from Google.
+
+It reads CSV and JSON. Export a spreadsheet as CSV first.
+
+## From Claude Code
+
+The plugin lets you ask in your own words:
+
+\`\`\`text
+/plugin marketplace add Timurtek/zengin
+/plugin install zengin@zengin
+\`\`\`
+
+Then say "show me this data" about a file, or run \`/zengin:show-data sales.csv\`. Claude runs the command, reads what it printed and answers with those numbers. It does not do the arithmetic or write the page itself.
+
+## Next
+
+[What it refuses](#refusals), and why.`,
+  },
+  {
+    slug: "refusals",
+    section: "Charts and dashboards",
+    title: "What the charts refuse",
+    summary: "The charts that would mislead, why, and what to draw instead.",
+    isNew: true,
+    body: `# What the charts refuse
+
+Some charts are wrong before anyone looks at the styling. \`zengin show\`, \`Board\` and \`@zenginui/data\` check for these and decline, with the reason and what to do instead. The command exits with code 1.
+
+\`\`\`text
+$ npx zengin show sales.csv --measure price --agg sum --by product
+\`\`\`
+
+## Sums that mean nothing
+
+| It refuses | Because | Instead |
+| --- | --- | --- |
+| Adding up prices, rates or scores | The total of ten prices is not a price | Average them, or add up the amounts they came from |
+| Adding up ids | Store 12 plus store 30 is not store 42 | Count how many different ones there are |
+| Averaging a rate whose two parts are in the table | A day with 3 orders would weigh as much as one with 3,000 | It divides the totals for you |
+| Adding a balance or stock level over time | January's and February's are mostly the same money | The latest one |
+| Two currencies in one total | $100 and €100 are not 200 of anything | One currency at a time, with \`where\` |
+
+## Pictures that mislead
+
+| It refuses | Because | Instead |
+| --- | --- | --- |
+| Bars or fills that do not start at zero | Their length is the value | A line, which may start anywhere |
+| Bars or fills on a log scale | It has no zero | A line |
+| A line between names with no order | It draws a trend that is not there | Bars |
+| Two units on one chart | Where the lines cross depends on the axes you picked | A chart each |
+| A stack, share or donut of things that do not add up | Its height means nothing | Bars side by side |
+| A donut with more than five parts | Nobody can compare them | A ranked list |
+| A map of places all in one town | The dots land on each other | Bars by district |
+
+## What it says and draws anyway
+
+Some things are worth knowing but not wrong. These come back as notices, each with the line of the file where there is one:
+
+- Days with no rows are gaps, not zeros.
+- A period that has not finished is drawn dashed and left out of comparisons.
+- A totals row is found and not counted twice.
+- A date such as 01/02/2024 that could be read two ways is flagged with the reading it took.
+- The smallest names are folded into "Other", and it says how many.
+
+## If you disagree
+
+A refusal is usually a column it misread. Say what the column is under \`fields\`, as in [Show a table](#show), and your word wins over its guess. A price column that really holds line totals is \`{ "kind": "money", "role": "additive" }\`.
+
+There is no switch to turn the checks off. The chart components themselves do not check: \`BarChart\` draws the values you hand it.
+
+## Next
+
+[CLI reference](#cli-reference).`,
+  },
   // ---------------------------------------------------------------- Reference
   {
     slug: "cli-reference",
@@ -1065,6 +1501,7 @@ Check options: \`--changed\`, \`--staged\`, \`--format pretty|json|github\`, \`-
 | \`zengin create <dir>\` | A new project: components copied in, engine, MCP, hook and Storybook wired. |
 | \`zengin add <items...>\` | Components or templates from the registry. |
 | \`zengin define [names...]\` | Your own components into the manifest, from their types and CSS. |
+| \`zengin agents\` | The design-system section of \`AGENTS.md\`, from the project's own definitions. Keeps everything else in the file; \`add\`, \`define --write\` and \`upgrade --write\` refresh it. |
 | \`zengin doctor\` | The project itself: agent wiring, pins, definitions, generated files. \`--fix\` repairs. |
 | \`zengin upgrade [items...]\` | What changed upstream since you copied. \`--write\` takes it. |
 | \`zengin init\` | A config in an existing project. \`--from shadcn\`, \`--from package <name>\`. |
@@ -1072,6 +1509,13 @@ Check options: \`--changed\`, \`--staged\`, \`--format pretty|json|github\`, \`-
 Create options: \`--template\`, \`--theme\`, \`--framework vite\\|next\`, \`--name\`, \`--registry\`, \`--no-storybook\`.
 
 Add options: \`--install\` (run the package manager your lockfile names), \`--registry\`, \`--force\` (overwrite files that already exist). An unknown name does not stop the rest of the batch; it comes back with the registry's own name for it.
+
+## Charts
+
+| Command | What it does |
+| --- | --- |
+| \`zengin show <table>\` | A chart page from a CSV or JSON file. \`--board\` for a dashboard. See [Show a table](#show). |
+| \`zengin show --spec <json>\` | The same, from a file that says what the columns mean and which views to draw. |
 
 ## Making it yours
 
@@ -1081,6 +1525,7 @@ Add options: \`--install\` (run the package manager your lockfile names), \`--re
 | \`zengin fonts [name]\` | List the pairings, or set the three font tokens. \`--self-host\`. |
 | \`zengin icons [set]\` | List the sets, or redraw the icon vocabulary from one. |
 | \`zengin brand --name <n>\` | A brand from a name, a logo or a color, at WCAG AA. |
+| \`zengin brand --charts\` | Chart colors added to the brand you have. |
 | \`zengin tokens\` | Compile the token JSON to CSS custom properties. |
 | \`zengin mock <presets...>\` | Typed, seeded mock data as source. \`--schema\`, \`--count\`. |
 | \`zengin figma <sub>\` | \`export\`, \`import\`, \`connect\`, \`plugin\`. |

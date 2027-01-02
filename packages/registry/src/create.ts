@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { AGENT_WIRING, createEngine, loadConfigFile, readProjectFiles, resolveConfig } from "@zenginui/engine";
+import { AGENT_WIRING, createEngine, loadConfigFile, loadDefinitions, readProjectFiles, resolveConfig, writeAgentsFile } from "@zenginui/engine";
 import { ZENGIN_VERSIONS } from "./generated/versions.js";
 import { installItems, STYLES_INDEX_HEAD, type InstallResult } from "./install.js";
 import type { RegistrySource } from "./load.js";
@@ -136,6 +136,7 @@ export async function createProject(opts: CreateOptions): Promise<CreateResult> 
   // The engine on the result. A fresh project must be clean; anything else is a registry defect.
   const { config, dir: projectDir } = loadConfigFile(join(dir, "zengin.config.yaml"));
   const resolved = resolveConfig(config, projectDir);
+  writeAgentsFile(dir, resolved, loadDefinitions(resolved.system.definitionsDir), { create: true });
   const engine = await createEngine(resolved);
   const files = readProjectFiles(projectDir, resolved.scope.include, resolved.scope.exclude);
   const violations = engine.check(files).length;
@@ -149,6 +150,8 @@ function packageJson(opts: { name: string; install: InstallResult; storybook: bo
   const z = (pkg: string): string =>
     opts.local ? `link:${resolve(opts.local, "packages", pkg).replace(/\\/g, "/")}` : (ZENGIN_VERSIONS[`@zenginui/${pkg}`] ?? ZENGIN_FALLBACK);
   const dependencies = sortKeys({ react: VERSIONS.react, "react-dom": VERSIONS["react-dom"], ...(next ? { next: VERSIONS.next } : {}), ...opts.install.dependencies });
+  // What a component brings from this repository comes from the same checkout.
+  if (opts.local) for (const name of Object.keys(dependencies)) if (name.startsWith("@zenginui/")) dependencies[name] = z(name.slice("@zenginui/".length));
   const devDependencies = sortKeys({
     "@types/react": VERSIONS["@types/react"],
     "@types/react-dom": VERSIONS["@types/react-dom"],
@@ -443,6 +446,7 @@ npm run add -- select switch   # more components from the registry
 | \`src/styles/\` | The base stylesheet and the component imports. \`generated/tokens.css\` is built by \`zengin tokens\`. |
 | \`zengin.config.yaml\` | The policy. Every rule at error. |
 | \`.mcp.json\`, \`.claude/settings.json\` | The MCP server and the edit hook, so agents working here are checked as they write. |
+| \`AGENTS.md\`, \`CLAUDE.md\` | What an agent reads first: the components, the tokens and the check. \`zengin agents\` refreshes the generated part; the rest is yours. |
 `;
 
 const NEXT_CONFIG = `import type { NextConfig } from "next";

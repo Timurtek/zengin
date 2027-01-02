@@ -10,8 +10,10 @@ zengin create <dir>         a new project that owns its components, with the eng
 zengin add <items...>       components or templates from the registry into this project
 zengin theme [name]         list the registry's themes, or swap this project's brand for one
 zengin brand --name <name>  a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
+zengin brand --charts       add chart colors to the brand file you have, worked out from its primary
 zengin tokens               zengin/tokens*.json to src/styles/generated/tokens.css
 zengin figma export|import|connect|plugin   tokens to Figma variables and back, Code Connect, the plugin
+zengin show <table.csv>     one chart from a CSV or JSON table, or a board with --board, as a page that opens anywhere
 zengin mock <presets...>    typed, seeded mock data modules into src/mock
 zengin registry build       the registry, from a Zengin repository checkout
 zengin report, rollup       drift and adoption, per repository and across them
@@ -79,7 +81,7 @@ jobs:
 ## create and add
 
 ```bash
-zengin create acme --template marketing       # blank | marketing | review | saas | chat | auth | docs | storefront
+zengin create acme --template marketing       # blank | marketing | review | saas | chat | auth | docs | storefront | marketing-report | saas-metrics
 zengin create acme --template saas --framework next   # the App Router under src/app; the template mounted client-side from page.tsx
 zengin create acme --no-storybook
 zengin create acme --registry ./r --local ../zengin   # a local registry, packages linked from a checkout
@@ -118,6 +120,27 @@ zengin brand --name Nova --primary "#7C3AED"  # from a color alone
 ```
 
 `theme` replaces `src/theme/brand.css` with the theme's file and puts its Google Fonts link in `index.html` (one link, marked `data-zengin="fonts"`, replaced by the next theme). `brand` derives a whole palette from one color, in OKLCH so steps look even, and pushes every pairing the components rely on (text on surface, on-primary on primary, soft-foreground on soft, and so on) until it meets WCAG AA in both schemes. It writes the brand file, `zengin/brand.json` (the inputs, for re-running), the logo into `public/`, a favicon when there is no SVG logo, `src/brand.ts` and a `BrandMark` component, and patches the title, theme-color, icon and fonts in `index.html`. An SVG logo also supplies the primary; a PNG needs `--primary`. Both commands run the engine afterwards; the project stays clean because the brand file is a foundation.
+
+## show
+
+```bash
+zengin show sales.csv                                         # reads it, picks a chart, writes sales.chart.html
+zengin show sales.csv --measure revenue --by product          # your choice of columns
+zengin show sales.csv --measure revenue --range last-30-days --compare --as-of 2026-12-30
+zengin show sales.csv --board                                 # key numbers, charts that filter each other, dates, print: sales.board.html
+zengin show sales.csv --split channel --share                 # how the mix changes: each part as a share of 100%
+zengin show stores.csv --chart map                            # US states, countries, or latitude and longitude
+zengin show sales.csv --json                                  # what was read, chosen and computed; writes no page
+zengin show --spec chart.json                                 # the same settings from a file
+```
+
+The page is one HTML file that works offline, in the project's own brand when `src/theme/brand.css` exists. It holds the grouped numbers, not the rows. A brand that imports fonts from Google still asks Google for them.
+
+`--board` writes a dashboard instead: the [`Board`](../ui) component with the views it proposes, or the ones in the spec. A spec with several views makes a board without the flag. With daily dates it opens on the longest of 90, 30 or 7 days that has as many days before it to compare with. A board's filters need the rows, so its page holds the columns it uses, and no others; the command lists them. Emails and phone numbers are charted only when a spec names them.
+
+Fixed rules do the work, with no model involved. Ratios are divided after adding up, never averaged; missing days are gaps, not zeros; a totals row is not counted twice. A chart that would mislead is refused with exit code 1, the reason and the fix: adding up prices or ids, two currencies on one axis, bars that do not start at zero. See [@zenginui/data](../data) for the rules and the spec format.
+
+Charts: `stat`, `line`, `area`, `bar`, `combo`, `histogram`, `donut`, `scatter`, `map` and `table`. A log scale is judged but not drawn yet.
 
 ## mock
 

@@ -1,6 +1,7 @@
 import { Tooltip } from "@zenginui/ui";
 import { useEffect, useState } from "react";
 import { Catalog } from "./sections/Catalog";
+import { Charts } from "./sections/Charts";
 import { Figma } from "./sections/Figma";
 import { Footer } from "./sections/Footer";
 import { GetStarted } from "./sections/GetStarted";
@@ -68,6 +69,7 @@ export function App() {
           <Reel />
           <HowItWorks />
           <Catalog />
+          <Charts />
           <Path />
           <Surfaces />
           <Rules />

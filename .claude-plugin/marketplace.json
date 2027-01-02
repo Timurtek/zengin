@@ -1,0 +1,14 @@
+{
+  "name": "zengin",
+  "owner": {
+    "name": "Timurtek"
+  },
+  "description": "Zengin for Claude Code",
+  "plugins": [
+    {
+      "name": "zengin",
+      "source": "./plugins/zengin",
+      "description": "Charts and dashboards from a table, in your brand, with totals worked out by code. Plus the design system check."
+    }
+  ]
+}

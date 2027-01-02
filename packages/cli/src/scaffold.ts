@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { codeConnectFiles, fromFigmaVariables, renderBrandReport, renderImportReport, resolveBrand, toFigmaThemedVariables, toFigmaVariables, writePlugin, type BrandOverlay, type FigmaTheme } from "@zenginui/figma";
 import { loadConfigFile, type ComponentManifest } from "@zenginui/engine";
 import { generateMock, PRESETS, schemaFromPresets, type MockSchema } from "@zenginui/mock";
-import { applyFonts, applyIcons, applyTheme, applyUpgrade, planUpgrade, brandProject, buildRegistry, createProject, installItems, LAYOUT, listThemes, openRegistry, resolveItems, resolveSome, unknownItemsMessage, writeRegistry, writeTokensCss, listFonts, listIconSets, type BrandRadius } from "@zenginui/registry";
+import { applyFonts, applyIcons, applyTheme, applyUpgrade, planUpgrade, brandCharts, brandProject, buildRegistry, createProject, installItems, LAYOUT, listThemes, openRegistry, resolveItems, resolveSome, unknownItemsMessage, writeRegistry, writeTokensCss, listFonts, listIconSets, type BrandRadius } from "@zenginui/registry";
 
 export interface ScaffoldOptions {
   registry?: string;
@@ -32,6 +32,8 @@ export interface ScaffoldOptions {
   framework?: "vite" | "next";
   fontMono?: string;
   radius?: BrandRadius;
+  /** brand: only add the chart colors an existing brand file is missing. */
+  charts?: boolean;
   write: boolean;
   map?: string;
   collection?: string;
@@ -140,6 +142,10 @@ export async function runIcons(name: string | undefined, opts: ScaffoldOptions, 
 
 /** `zengin brand --name <name> [--logo] [--primary] [--font-*] [--radius]`: a brand from one color. */
 export async function runBrand(opts: ScaffoldOptions, cwd: string): Promise<string> {
+  if (opts.charts) {
+    const r = brandCharts(opts.dir ? resolve(cwd, opts.dir) : cwd);
+    return r.added ? `Added chart colors to ${r.file}, worked out from its primary. Nothing else in it changed.` : `Left ${r.file} as it is: ${r.why}.`;
+  }
   if (!opts.name) throw new Error("zengin brand needs --name <product name>. Optional: --logo <file>, --primary <hex>, --font-display, --font-sans, --font-mono, --radius sharp|soft|round.");
   const projectDir = opts.dir ? resolve(cwd, opts.dir) : cwd;
   let { fontDisplay, fontSans, fontMono } = opts;

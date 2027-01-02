@@ -1,5 +1,44 @@
 # @zenginui/cli
 
+## 0.13.0
+
+### Minor Changes
+
+- 74d9edc: `zengin agents` writes the design-system section of `AGENTS.md` from the project's own definitions: the components, the color tokens, and the check to run. Everything outside its markers is kept. New projects get it, with a `CLAUDE.md` that imports it, and `add`, `define --write` and `upgrade --write` keep it current.
+- e13df2c: Two analytics templates: `marketing-report`, a report a client can read, with the team's notes, and `saas-metrics`, recurring revenue, customers, churn and trials. Both start on sample data, open a CSV in the browser, and take your own rows through one function. `@zenginui/data` no longer mistakes what moved a level for the level itself: `new_mrr` and `churned_mrr` are added up, where only the last day was counted. A board's table wraps a long heading instead of cutting off its last column, and it prints on two pages.
+- bf07841: Charts in the brand's own colors. `zengin brand` works out chart series 2 to 5 from the primary, kept apart for color-blind readers and clear of the status colors. `zengin brand --charts` adds them to a brand file you already have, and `zengin show` uses them even when the file has none. Also shares of 100%: `share` on `LineChart` and `BarChart`, `"share": true` in a view, `--share` in `zengin show`, with the part that moved most in the title.
+- 72e809f: The rest of the chart families. New components: `DonutChart`, `ScatterChart` and `BarList`. `LineChart` stacks with `stacked`; `BarChart` takes a series as a line over the bars with `line`, and touches its bars for a histogram with `joined`. `zengin show` draws them all, adds `combo` and `histogram`, and refuses a combo whose two measures are in different units.
+- 74d9edc: `color-literal` reads props that paint: `stroke="#8884d8"` on a chart, a `COLORS` array behind `fill={COLORS[i]}`, a color in a chart's `config` or `data`, and SVG drawn from data. Logos and illustrations, whose shapes are written down, are left alone, and so are masks. **A project with hard-coded chart colors will see new errors.**
+- 61b05be: Maps. `MapChart` shades US states or countries by value, or draws a dot for each latitude and longitude, with a readout, keyboard access, a table and click to filter. The outlines are in the package, so nothing is fetched and no map library is needed. `zengin show` recognises a column of states or countries, and a pair of coordinates, and puts a map on the board. It refuses a map whose places all sit in one city, a column that writes one place two ways, and dots for a number that does not add up.
+- 713767b: `zengin show` reads the exports of shops and warehouses: Amazon business, advertising, settlement and inventory reports, Walmart store weeks, Target weekly sales and pick logs. Item, store and account numbers are ids. Fiscal weeks such as 202648 are an order and not a number. Unit prices, ROAS, weeks of supply and durations are never added up, stock on hand is a level, and a "$" in a heading is the currency. A year and a month in two columns make a date. A board now leads with what came in, shows the closing stock and the one rate that goes with its numbers, and counts rows when no column is known to add up. A spec takes a `title`, `--agg count` counts rows, a few yearly totals are drawn as bars, and a page only carries notes about the columns it uses.
+- a68f34b: `zengin show sales.csv` turns a table into one chart, as a page that opens anywhere in the project's brand. The new `@zenginui/data` package behind it works out what each column means, picks the chart by fixed rules, refuses charts that would mislead and says how to fix them, and does the sums.
+- edb3c1a: `zengin show sales.csv --board` writes a whole dashboard as one page: key numbers, charts that filter each other, a choice of dates, pictures and print. A spec with several views makes one too, and `--title` and `--lower-is-better` are new. The page holds only the columns it uses, and the command names them. Emails and phone numbers are no longer charted unless asked for by name, and charts write plain numbers of 1,000 or more without decimals, as totals already were.
+
+### Patch Changes
+
+- Updated dependencies [74d9edc]
+- Updated dependencies [e13df2c]
+- Updated dependencies [bf07841]
+- Updated dependencies [72e809f]
+- Updated dependencies [74d9edc]
+- Updated dependencies [74d9edc]
+- Updated dependencies [b0996c9]
+- Updated dependencies [c6cd3a3]
+- Updated dependencies [f2af1bb]
+- Updated dependencies [61b05be]
+- Updated dependencies [713767b]
+- Updated dependencies [a68f34b]
+- Updated dependencies [edb3c1a]
+- Updated dependencies [c873c85]
+- Updated dependencies [84679ea]
+  - @zenginui/engine@0.10.0
+  - @zenginui/registry@0.6.0
+  - @zenginui/data@0.1.0
+  - @zenginui/adapter-css@0.7.1
+  - @zenginui/adapter-shadcn@0.1.9
+  - @zenginui/figma@0.3.4
+  - @zenginui/rollup@0.1.9
+
 ## 0.12.0
 
 ### Minor Changes

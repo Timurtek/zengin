@@ -4,6 +4,7 @@ import { createEngine, loadConfigFile, readProjectFiles, resolveConfig } from "@
 import { contrast, hexToOklch, oklchToHex, pushForContrast, type Oklch } from "./color.js";
 import { patchIndexHtml, fontsHref } from "./html.js";
 import { LAYOUT } from "./schema.js";
+import { chartColors, chartCssFor } from "./series.js";
 
 export type BrandRadius = "sharp" | "soft" | "round";
 
@@ -120,6 +121,13 @@ export function derivePalette(primaryHex: string): Palette {
   dark["--color-neutral-soft-hover"] = n(0.34, nc);
   dark["--color-neutral-soft-foreground"] = dText;
   dark["--color-on-neutral"] = n(0.13, nc);
+
+  // Chart series 2 to 5, chosen around the primary. The system's stay when nothing fits.
+  const charts = chartColors({ primary, surface }, { primary: dPrimary, surface: dSurface });
+  if (charts) {
+    Object.assign(light, charts.light);
+    Object.assign(dark, charts.dark);
+  }
 
   return { light, dark };
 }
@@ -317,6 +325,19 @@ export function BrandMark({ href = "/" }: { href?: string }) {
   const violations = engine.check(readProjectFiles(projectDir, resolved.scope.include, resolved.scope.exclude)).length;
 
   return { name: opts.name, primary, primarySource, palette, files, contrast: paletteContrast(palette), warnings, violations };
+}
+
+/** Adds the chart colors a project's brand file is missing and touches nothing else in it. */
+export function brandCharts(projectDir: string): { file: string; added: boolean; why?: string } {
+  const file = LAYOUT.brandCss;
+  const path = join(resolve(projectDir), file);
+  if (!existsSync(path)) throw new Error(`No ${file} here. Run zengin brand --name <product name> to make one, or pass --dir.`);
+  const css = readFileSync(path, "utf8");
+  if (/--color-series-\d\s*:/.test(css)) return { file, added: false, why: "it already sets its own chart colors" };
+  const more = chartCssFor(css);
+  if (!more) return { file, added: false, why: "its --color-primary is missing or not a hex color, or leaves no room for four more" };
+  writeFileSync(path, `${css.trimEnd()}\n\n${more}`);
+  return { file, added: true };
 }
 
 function normalizeHex(hex: string): string {

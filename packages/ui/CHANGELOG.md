@@ -1,5 +1,42 @@
 # @zenginui/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- bf07841: Charts in the brand's own colors. `zengin brand` works out chart series 2 to 5 from the primary, kept apart for color-blind readers and clear of the status colors. `zengin brand --charts` adds them to a brand file you already have, and `zengin show` uses them even when the file has none. Also shares of 100%: `share` on `LineChart` and `BarChart`, `"share": true` in a view, `--share` in `zengin show`, with the part that moved most in the title.
+- 72e809f: The rest of the chart families. New components: `DonutChart`, `ScatterChart` and `BarList`. `LineChart` stacks with `stacked`; `BarChart` takes a series as a line over the bars with `line`, and touches its bars for a histogram with `joined`. `zengin show` draws them all, adds `combo` and `histogram`, and refuses a combo whose two measures are in different units.
+- 74d9edc: `LineChart` and `BarChart`: series you do not tone take `color.primary` and then four new tokens, `color.series-2` to `color.series-5`, instead of running into success, warning and danger. They are tested in every theme for color-blind separation, contrast and distance from the status colors. **Charts with two or more untoned series change color.**
+  
+  Both charts are redrawn: slim rounded bars, fills that fade to the baseline, a dashed grid, the legend above the plot, a clearer readout, and lines and bars that draw in once (not with reduced motion). Smooth curves no longer overshoot the data. `BarChart` takes `stacked` for parts of a total, and `neutral` is now a quiet gray for the series you compare against.
+  
+  Values may be `null`: a missing bar is not drawn and a line breaks, where both used to be a mistake or a zero. The plot is one tab stop with arrow keys, and every chart carries its values as a table, on screen with `showTable`. `ChartSeries["values"]` is now `(number | null)[]`.
+  
+  `LineChart` reads real dates: `dates` places points at their true distance in time with calendar ticks, absent days are bridged with dots and missing ones are hatched. `compare` on a series draws it as the previous period, `partial` marks a period still running, `notes` and `peak` name what matters, and `endLabels` names lines where they end. **A line without a fill no longer starts at zero**, so small changes are visible; `baseline="zero"` brings it back. Sparklines use their full height too.
+  
+  Charts are in server-rendered HTML before any script runs. `format` describes values as plain data (`"percent"`, `{ "currency": "USD" }`), so a chart can be written in JSON. Long value labels get the room they need, and a finger on a chart no longer stops the page from scrolling. A theme whose primary is too pale for a line sets `--color-chart-line`, as Brutal now does.
+- f2af1bb: `Board`, a live dashboard from a table: key numbers that choose the chart, a date range, a comparison, filters, click a name to filter the rest, and one cursor through every chart of time. It keeps the last good numbers while rows are loaded again and when that fails. It prints on white, and each view saves as PNG, SVG or CSV. `@zenginui/data` gains `buildBoard`, `toQuery`, `fromQuery` and `toCsv`. `LineChart` and `BarChart` take `cursor` and `onCursorChange`, `DonutChart` takes `onSelect`, and `selected` in `BarList` and `DonutChart` can be several names.
+- 61b05be: Maps. `MapChart` shades US states or countries by value, or draws a dot for each latitude and longitude, with a readout, keyboard access, a table and click to filter. The outlines are in the package, so nothing is fetched and no map library is needed. `zengin show` recognises a column of states or countries, and a pair of coordinates, and puts a map on the board. It refuses a map whose places all sit in one city, a column that writes one place two ways, and dots for a number that does not add up.
+- c873c85: Hovering a chart glides. The cursor and its dots travel along the line on a spring, the panel trails a little behind, the date rolls, and the chart steps back around the point being read. With reduced motion, everything is in place at once. No new dependency.
+
+### Patch Changes
+
+- e13df2c: Two analytics templates: `marketing-report`, a report a client can read, with the team's notes, and `saas-metrics`, recurring revenue, customers, churn and trials. Both start on sample data, open a CSV in the browser, and take your own rows through one function. `@zenginui/data` no longer mistakes what moved a level for the level itself: `new_mrr` and `churned_mrr` are added up, where only the last day was counted. A board's table wraps a long heading instead of cutting off its last column, and it prints on two pages.
+- b0996c9: Chart series 2 and 3 are brighter on dark surfaces, and the rows of a `BarList` that are not selected stay readable.
+- c6cd3a3: A level such as stock or a balance is never added over days, even in the total of a chart that goes by day with `"agg": "sum"`. A spec written `as const` fits `BoardSpec`. Links in `Markdown` use the brand color meant for text, readable in every theme, and the keyboard can scroll a `CodeBlock`.
+- 713767b: `zengin show` reads the exports of shops and warehouses: Amazon business, advertising, settlement and inventory reports, Walmart store weeks, Target weekly sales and pick logs. Item, store and account numbers are ids. Fiscal weeks such as 202648 are an order and not a number. Unit prices, ROAS, weeks of supply and durations are never added up, stock on hand is a level, and a "$" in a heading is the currency. A year and a month in two columns make a date. A board now leads with what came in, shows the closing stock and the one rate that goes with its numbers, and counts rows when no column is known to add up. A spec takes a `title`, `--agg count` counts rows, a few yearly totals are drawn as bars, and a page only carries notes about the columns it uses.
+- edb3c1a: `zengin show sales.csv --board` writes a whole dashboard as one page: key numbers, charts that filter each other, a choice of dates, pictures and print. A spec with several views makes one too, and `--title` and `--lower-is-better` are new. The page holds only the columns it uses, and the command names them. Emails and phone numbers are no longer charted unless asked for by name, and charts write plain numbers of 1,000 or more without decimals, as totals already were.
+- Updated dependencies [e13df2c]
+- Updated dependencies [bf07841]
+- Updated dependencies [72e809f]
+- Updated dependencies [c6cd3a3]
+- Updated dependencies [f2af1bb]
+- Updated dependencies [61b05be]
+- Updated dependencies [713767b]
+- Updated dependencies [a68f34b]
+- Updated dependencies [edb3c1a]
+  - @zenginui/data@0.1.0
+
 ## 0.2.5
 
 ### Patch Changes

@@ -10,6 +10,7 @@ import { AGENT_WIRING } from "@zenginui/engine";
 import { admits, runDoctor } from "../src/doctor.js";
 import { init, initFromClaudeDesign, initFromShadcn } from "../src/init.js";
 import { historyPath, renderRollup, runReport, runRollup } from "../src/report.js";
+import { refreshAgentsBlock, runAgents } from "../src/agents.js";
 import { explain, helpFor, parseArgs } from "../src/index.js";
 import { runFigma, type ScaffoldOptions } from "../src/scaffold.js";
 import { figmaToHex, hexToFigma, type FigmaColor, type FigmaValue, type LocalVariables, type VariablesPayload } from "@zenginui/figma";
@@ -597,5 +598,48 @@ describe("help for one command", () => {
     expect(init).not.toContain("Rollup options:");
     expect(helpFor("add")).toContain("Create and add options:");
     expect(helpFor("nope")).toContain("zengin has no command \"nope\"");
+  });
+});
+
+describe("zengin agents", () => {
+  const fresh = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), "zengin-agents-"));
+    mkdirSync(join(dir, "zengin"));
+    writeFileSync(join(dir, "zengin", "tokens.json"), JSON.stringify({ color: { $type: "color", primary: { $value: "#112233" } } }));
+    writeFileSync(join(dir, "zengin", "components.json"), JSON.stringify([{ name: "Button", export: { from: "acme", name: "Button" } }]));
+    writeFileSync(join(dir, "zengin.config.yaml"), 'system:\n  package: "acme"\n  version: "1.0.0"\n  definitions: ./zengin\n  sources: ["acme"]\nscope:\n  include: ["src/**/*.tsx"]\n');
+    return dir;
+  };
+
+  it("adds its section to a project's own AGENTS.md, keeps the rest, and is stable", () => {
+    const dir = fresh();
+    writeFileSync(join(dir, "AGENTS.md"), "# Ours\r\n\r\nUse tabs.\r\n");
+    writeFileSync(join(dir, "CLAUDE.md"), "Be brief.\n");
+    const out = runAgents(dir);
+    expect(out).toContain("Added a design-system section");
+    expect(out).toContain("@AGENTS.md"); // told, not edited: CLAUDE.md is theirs
+    expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("Be brief.\n");
+    const text = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    expect(text.startsWith("# Ours\r\n\r\nUse tabs.\r\n")).toBe(true);
+    expect(text.replace(/\r\n/g, "")).not.toContain("\n");
+    expect(text).toContain("from `acme`: Button");
+    expect(runAgents(dir)).toContain("already up to date");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("refreshes a section when the components change, and never creates one unasked", () => {
+    const dir = fresh();
+    expect(refreshAgentsBlock(dir)).toBeUndefined();
+    expect(existsSync(join(dir, "AGENTS.md"))).toBe(false);
+    runAgents(dir);
+    writeFileSync(join(dir, "AGENTS.md"), readFileSync(join(dir, "AGENTS.md"), "utf8") + "\nOur own note.\n");
+    writeFileSync(join(dir, "zengin", "components.json"), JSON.stringify(["Button", "LineChart"].map((name) => ({ name, export: { from: "acme", name } }))));
+    expect(refreshAgentsBlock(dir)).toContain("Updated");
+    const text = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    expect(text).toContain("Button, LineChart");
+    expect(text).toContain("Pass `null` for a missing value");
+    expect(text).toContain("Our own note.");
+    expect(text.match(/zengin:start/g)).toHaveLength(1);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

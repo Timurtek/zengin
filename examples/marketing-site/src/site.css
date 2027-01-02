@@ -760,6 +760,11 @@ a[target="_blank"]::after {
   font-weight: var(--font-weight-semibold);
 }
 
+/* Holds its height while the charts load, so the sections below do not move. */
+.charts-specimen {
+  min-height: 44rem;
+}
+
 .specimen {
   display: grid;
   gap: var(--spacing-6);
@@ -779,7 +784,7 @@ a[target="_blank"]::after {
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
 }
 
 .specimen__group {

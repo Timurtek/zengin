@@ -1,5 +1,26 @@
 # create-zengin
 
+## 0.3.0
+
+### Minor Changes
+
+- 74d9edc: `zengin agents` writes the design-system section of `AGENTS.md` from the project's own definitions: the components, the color tokens, and the check to run. Everything outside its markers is kept. New projects get it, with a `CLAUDE.md` that imports it, and `add`, `define --write` and `upgrade --write` keep it current.
+- e13df2c: Two analytics templates: `marketing-report`, a report a client can read, with the team's notes, and `saas-metrics`, recurring revenue, customers, churn and trials. Both start on sample data, open a CSV in the browser, and take your own rows through one function. `@zenginui/data` no longer mistakes what moved a level for the level itself: `new_mrr` and `churned_mrr` are added up, where only the last day was counted. A board's table wraps a long heading instead of cutting off its last column, and it prints on two pages.
+
+### Patch Changes
+
+- 84679ea: A component that keeps parts of itself in files beside it, such as the map's outlines, arrives whole in a project. `npm create zengin` takes any name for a project, including one that is also a command, such as `report`.
+- Updated dependencies [74d9edc]
+- Updated dependencies [e13df2c]
+- Updated dependencies [bf07841]
+- Updated dependencies [72e809f]
+- Updated dependencies [74d9edc]
+- Updated dependencies [61b05be]
+- Updated dependencies [713767b]
+- Updated dependencies [a68f34b]
+- Updated dependencies [edb3c1a]
+  - @zenginui/cli@0.13.0
+
 ## 0.2.1
 
 ### Patch Changes

@@ -15,12 +15,12 @@ describe("buildRegistry", () => {
   it("has every Zengin UI component, the shared items, and the three templates", () => {
     const by = (t: string) => registry.items.filter((i) => i.type === t).map((i) => i.name);
     expect(by("component")).toEqual([
-      "avatar", "badge", "bar-chart", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "empty-state", "kanban", "kbd", "line-chart", "loader",
-      "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
+      "avatar", "badge", "bar-chart", "bar-list", "board", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "donut-chart", "empty-state", "kanban", "kbd", "line-chart", "loader", "map-chart",
+      "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "scatter-chart", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
       "stat-tile", "suggestions", "switch", "table", "tabs", "text-area", "text-field", "toast", "tool-call", "tooltip",
     ]);
-    expect(by("template")).toEqual(["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront"]);
-    expect(by("lib")).toEqual(["lib-chart", "lib-cx", "lib-icons", "lib-markdown"]);
+    expect(by("template")).toEqual(["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront", "marketing-report", "saas-metrics"]);
+    expect(by("lib")).toEqual(["lib-chart", "lib-cx", "lib-glide", "lib-icons", "lib-markdown", "lib-picture", "lib-refs"]);
     // A component that composes others depends on them, so `zengin add markdown` brings code-block and table.
     expect(registry.items.find((i) => i.name === "markdown")!.registryDependencies).toEqual(expect.arrayContaining(["lib-markdown", "code-block", "table"]));
     // A chart component depends on the chart helper as well as cx, and imports both through the alias.
@@ -43,6 +43,16 @@ describe("buildRegistry", () => {
     expect(dialog.registryDependencies).toEqual(expect.arrayContaining(["lib-cx", "foundation"]));
     expect(dialog.manifest?.export.from).toBe("@/components/ui");
     expect(dialog.files.some((f) => f.kind === "story" && f.content.includes('from "@/components/ui"'))).toBe(true);
+  });
+
+  it("ships every file a component imports from beside it", () => {
+    for (const item of registry.items.filter((i) => i.type === "component")) {
+      const shipped = item.files.map((f) => f.path.replace(/\.tsx?$/, ""));
+      for (const f of item.files.filter((x) => x.kind === "component")) {
+        for (const m of f.content.matchAll(/from "\.\/([^"]+)"/g)) expect(shipped, `${item.name} imports ./${m[1]}`).toContain(f.path.replace(/[^/]+$/, m[1]!));
+      }
+    }
+    expect(registry.items.find((i) => i.name === "map-chart")!.files.filter((f) => f.kind === "component")).toHaveLength(3);
   });
 
   it("derives templates from the example apps with their imports pointed at the project", () => {
@@ -74,6 +84,9 @@ describe("buildRegistry", () => {
     expect(paths.filter((p) => p.includes("feedback"))).toEqual([]);
     for (const f of marketing.files) expect(f.content, f.path).not.toMatch(/feedback/i);
     expect(marketing.files.find((f) => f.path === "src/sections/Footer.tsx")!.content).toMatch(/from "\.\.\/content";\r?\n\r?\n\/\*\*[^\n]*\r?\nexport function Footer\(\) \{\r?\n  return \(\r?\n    <footer className="footer">\r?\n      <div className="wrap footer__inner">/);
+    // The section on Zengin's charts would bring the map's outlines into every new marketing page.
+    for (const f of marketing.files.filter((x) => /\.tsx$/.test(x.path))) expect(f.content, f.path).not.toMatch(/\bCharts\b|ChartSamples/);
+    expect(paths.filter((p) => /chart/i.test(p))).toEqual([]);
     // The site reports its errors to Zengin's PostHog; a project made from the site's source must not.
     for (const item of registry.items.filter((i) => i.type === "template")) {
       for (const f of item.files) expect(f.content, `${item.name} ${f.path}`).not.toMatch(/site-errors|posthog/i);
@@ -162,6 +175,14 @@ describe("createProject", () => {
     expect(existsSync(join(dir, ".storybook"))).toBe(false);
     expect(existsSync(join(dir, "stories"))).toBe(false);
 
+    // What an agent reads first names exactly what this project has, and nothing it does not.
+    const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    expect(/from `@\/components\/ui`: (.*)/.exec(agents)![1]!.split(", ").sort()).toEqual(["Badge", "Button", "Card"]);
+    expect(agents).toContain("npx --no-install zengin check");
+    expect(agents).toContain("`--color-primary`");
+    expect(agents).toContain("`src/theme/**`");
+    expect(readFileSync(join(dir, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
+
     const items = await resolveItems(source, ["dialog"]);
     const added = installItems({ projectDir: dir, items, version: registry.version });
     expect(added.written).toContain("src/components/ui/dialog/dialog.tsx");
@@ -216,6 +237,18 @@ describe("a story that demonstrates more than its own component", () => {
   it("records what each story needs beyond the item itself", () => {
     const loader = reg.items.find((i) => i.name === "loader")!;
     expect(loader.storyRequires).toContain("Message");
+  });
+
+  it("leaves no story out of a new analytics project, and links every Zengin package from a checkout", async () => {
+    for (const template of ["marketing-report", "saas-metrics"]) {
+      const dir = join(tmp, `${template}-app`);
+      const r = await createProject({ dir, template, source: registryFromMemory(reg), local: root });
+      expect(r.violations, template).toBe(0);
+      expect(existsSync(join(dir, "stories/skeleton.stories.tsx")), template).toBe(true);
+      expect(existsSync(join(dir, "stories/sparkline.stories.tsx")), template).toBe(true);
+      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> };
+      expect(pkg.dependencies["@zenginui/data"]).toMatch(/^link:.*packages\/data$/);
+    }
   });
 
   it("leaves an item alone when its story only uses what the item delivers", () => {

@@ -176,6 +176,25 @@ export const colorLiteral: Rule = {
       }
     }
 
+    for (const p of ctx.tsx?.paints ?? []) {
+      const value = p.value.trim();
+      // The whole value has to be one color: `url(#fade)` and `hsl(var(--chart-1))` are not literals.
+      if (findColorLiterals(value)[0]?.literal !== value) continue;
+      // On a component's own prop a bare name is as likely a variant: <Badge color="green">.
+      if (p.via === "prop" && /^[a-z]+$/i.test(value)) continue;
+      const m = describe(ctx, value);
+      const fix = fixFor(m, m.token ? JSON.stringify(tokenRef(m.token)) : null);
+      if (fix.replace && p.via === "prop") fix.note = [fix.note, `Check that <${p.tag}> passes the color on to CSS or SVG; a canvas chart cannot read a CSS variable.`].filter(Boolean).join(" ");
+      out.push(
+        ctx.report(ID, {
+          range: p.range,
+          found: JSON.stringify(p.value),
+          message: m.message.replace("Color literal", `Color literal in the ${p.attr} prop of <${p.tag}>`),
+          fix,
+        }),
+      );
+    }
+
     for (const decl of ctx.css?.decls ?? []) {
       if (!isColorProp(decl.prop)) continue;
       for (const lit of findColorLiterals(decl.value)) {

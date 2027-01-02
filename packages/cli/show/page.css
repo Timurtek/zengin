@@ -1,0 +1,28 @@
+html, body { margin: 0; background: var(--color-surface); }
+#chart { padding: clamp(16px, 5vw, 56px); }
+.zs { --zs-rule: color-mix(in srgb, var(--color-text) 12%, transparent); max-width: 960px; margin-inline: auto; color: var(--color-text); font-family: var(--font-sans); font-size: var(--text-sm); line-height: 1.45; }
+.zs :is(h1, p, ul) { margin: 0; padding: 0; }
+.zs h1 { font-family: var(--font-display, var(--font-sans)); font-size: 1.5rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.zs header p { margin-top: 4px; color: var(--color-text-muted); }
+.zs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--spacing-3); margin-block: var(--spacing-4) var(--spacing-6) !important; }
+.zs-total strong { font-family: var(--font-display, var(--font-sans)); font-size: 2rem; font-weight: 600; line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.zs-delta { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-muted); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zs-delta svg path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.zs-delta[data-way="up"] { color: var(--color-success-soft-foreground); }
+.zs-delta[data-way="down"] { color: var(--color-danger-soft-foreground); }
+.zs details { margin-top: var(--spacing-6); }
+.zs summary { width: fit-content; min-height: 24px; color: var(--color-text-muted); cursor: pointer; }
+.zs :is(summary, .zs-scroll):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.zs-scroll { overflow: auto; max-height: 480px; margin-top: var(--spacing-2); }
+.zs-scroll table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.zs-scroll :is(th, td) { padding: var(--spacing-2) 0 var(--spacing-2) var(--spacing-4); border-bottom: 1px solid var(--zs-rule); text-align: right; white-space: nowrap; }
+.zs-scroll :is(th, td):first-child { padding-left: 0; text-align: left; }
+.zs-scroll thead th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 400; }
+.zs-scroll tbody th { font-weight: 500; }
+.zs-rest { margin-top: var(--spacing-4); color: var(--color-text-muted); font-size: var(--text-sm); }
+.zs footer { margin-top: var(--spacing-8); padding-top: var(--spacing-4); border-top: 1px solid var(--zs-rule); color: var(--color-text-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.zs-board { max-width: 1200px; margin-inline: auto; }
+@media print { #chart { padding: 0; } }
+@media print { .zs-scroll { max-height: none; } }
+.zs .z-barlist__key { margin-bottom: var(--spacing-3); }
+.zs [data-kind="scatter"] { margin-top: var(--spacing-6); }

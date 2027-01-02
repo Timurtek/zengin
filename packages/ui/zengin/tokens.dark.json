@@ -126,6 +126,18 @@
     "on-neutral": {
       "$value": "#0F172A"
     },
+    "series-2": {
+      "$value": "#0D9488"
+    },
+    "series-3": {
+      "$value": "#8B5CF6"
+    },
+    "series-4": {
+      "$value": "#0891B2"
+    },
+    "series-5": {
+      "$value": "#DB2777"
+    },
     "focus": {
       "$value": "#60A5FA"
     }

@@ -18,14 +18,15 @@ Everyone else serves context. Zengin serves constraints.
 | [`@zenginui/adapter-css`](packages/adapter-css) | Phase 2 | `zengin init --from package <name>`: derives them from any installed design-system package, tokens from its CSS variables with the names kept, manifest from its `.d.ts`. Verified on umami. |
 | [`@zenginui/rollup`](packages/rollup) | Phase 2 | `zengin report` in each consuming repo, `zengin rollup` across them: drift, adoption, suppressions, owned forks, pinned versions, deltas. Markdown, JSON, or a self-contained HTML page. |
 | [`@zenginui/registry`](packages/registry) | Phase 3 | The registry and the generator: `zengin create` scaffolds a project that owns its components shadcn-style, `zengin add` brings in more, `zengin tokens` compiles the token JSON. Items are built from `packages/ui` and `examples/`; the marketing site serves the public registry. |
+| [`@zenginui/data`](packages/data) | Charts | Reads a table, works out what each column means, picks a chart by fixed rules, refuses misleading ones and does the sums. No dependencies. Behind `zengin show`. |
 | [`@zenginui/mock`](packages/mock) | Phase 3 | `zengin mock`: typed, seeded mock data generated as plain TypeScript into the project. Presets for the entities apps show, a small schema for the rest, no runtime dependency. |
 | [`@zenginui/figma`](packages/figma) | Phase 3 | Figma both ways: tokens to Figma variables (Light and Dark modes, code syntax set to the CSS variable) and back with a report, Code Connect files from the component manifest, and a plugin that imports and exports variables in any file. |
-| [`@zenginui/ui`](packages/ui) | Phase 1, thirty-nine components | The reference design system: plain CSS, custom-property tokens, light and dark themes, Radix behavior, Storybook with manifest-driven stories. Ships the `zengin/` definitions the engine enforces against, and checks itself with the engine. |
+| [`@zenginui/ui`](packages/ui) | Phase 1, forty-five components | The reference design system: plain CSS, custom-property tokens, light and dark themes, Radix behavior, Storybook with manifest-driven stories. Ships the `zengin/` definitions the engine enforces against, and checks itself with the engine. |
 
 ## Start a project
 
 ```bash
-npm create zengin@latest acme -- --template saas        # or: chat, auth, docs, storefront, blank, marketing, review; --framework next for the App Router
+npm create zengin@latest acme -- --template saas        # or: chat, auth, docs, storefront, marketing-report, saas-metrics, blank, marketing, review; --framework next for the App Router
 npm run mock                                  # regenerate the SaaS template's rows from mock.json
 npx zengin upgrade --write                     # take what the system changed since you copied it; a local edit is yours, a conflict shows its diff
 cd acme && npm install && npm run dev
@@ -46,7 +47,7 @@ The vision asks for one marketing page and one application workflow from the sam
 
 [`examples/review-workspace`](examples/review-workspace) is a review queue with the MCP server, hook and CLI wired in, in the default theme. Its [DEMO.md](examples/review-workspace/DEMO.md) replays the enforcement loop: an off-system component the way an agent writes it, the engine's 19 violations, the corrected component, zero violations, and both renders. The replay runs in CI with assertions.
 
-[`examples/chat`](examples/chat) is the AI chat template: a conversation with streamed markdown, reasoning, tool calls and sources, a prompt with suggestions and a model picker, on the Vercel AI SDK with a scripted transport so it runs without a key. It is what brought the AI kit into Zengin UI. [`examples/saas`](examples/saas) is the SaaS dashboard template: an overview with stat cards and charts, a customers table with row actions and a detail sheet, billing with quotas, settings that save with a toast; sidebar, top bar, both schemes. It is what brought the charts, the motion presets and the breakpoint tokens into Zengin UI. [`examples/auth`](examples/auth) is the auth template: sign in, create account, reset and verify, one card with real validation against mock accounts. [`examples/docs`](examples/docs) is the docs template: sections in a sidebar, markdown pages with code and tables, an on-this-page outline, search, previous and next. [`examples/storefront`](examples/storefront) is the storefront template: a product grid with search, filters and sort, a cart sheet with quantities and totals, a checkout dialog that places the order. [`examples/blank`](examples/blank) is the blank template, one card and one button. [`examples/marketing-site`](examples/marketing-site) is Zengin's own marketing page, and it shows the templates as live previews with a theme picker, built from these example apps and served beside the page. Its brand is one file of token overrides (an expanded grotesk for headlines, square corners, black rules, cobalt as the single accent, both color schemes); the components have no idea. The hero panel renders real engine output for a sample file, the four surfaces sit in a `Tabs` component, and the page's own check passes with zero violations and zero suppressions. Building the page is what added `Tabs`, the display typeface token, display text sizes and the larger spacing steps to Zengin UI.
+[`examples/chat`](examples/chat) is the AI chat template: a conversation with streamed markdown, reasoning, tool calls and sources, a prompt with suggestions and a model picker, on the Vercel AI SDK with a scripted transport so it runs without a key. It is what brought the AI kit into Zengin UI. [`examples/saas`](examples/saas) is the SaaS dashboard template: an overview with stat cards and charts, a customers table with row actions and a detail sheet, billing with quotas, settings that save with a toast; sidebar, top bar, both schemes. It is what brought the charts, the motion presets and the breakpoint tokens into Zengin UI. [`examples/auth`](examples/auth) is the auth template: sign in, create account, reset and verify, one card with real validation against mock accounts. [`examples/docs`](examples/docs) is the docs template: sections in a sidebar, markdown pages with code and tables, an on-this-page outline, search, previous and next. [`examples/storefront`](examples/storefront) is the storefront template: a product grid with search, filters and sort, a cart sheet with quantities and totals, a checkout dialog that places the order. [`examples/marketing-report`](examples/marketing-report) and [`examples/saas-metrics`](examples/saas-metrics) are the analytics templates, on the live `Board`: a report for a client with the team's notes, and recurring revenue, customers, churn and trials. Both start on sample data, open a CSV in the browser, and take your rows through one function. [`examples/blank`](examples/blank) is the blank template, one card and one button. [`examples/marketing-site`](examples/marketing-site) is Zengin's own marketing page, and it shows the templates as live previews with a theme picker, built from these example apps and served beside the page. Its brand is one file of token overrides (an expanded grotesk for headlines, square corners, black rules, cobalt as the single accent, both color schemes); the components have no idea. The hero panel renders real engine output for a sample file, the four surfaces sit in a `Tabs` component, and the page's own check passes with zero violations and zero suppressions. Building the page is what added `Tabs`, the display typeface token, display text sizes and the larger spacing steps to Zengin UI.
 
 ## Field tests
 
@@ -87,6 +88,15 @@ commit.
 
 ```bash
 cp -r skills/zengin .claude/skills/zengin
+```
+
+### Claude Code plugin
+
+[`plugins/zengin`](plugins/zengin) carries that skill and `show-data`, which answers "show me this data" with `zengin show`: a chart or a dashboard from a CSV or JSON table, in the project's brand.
+
+```text
+/plugin marketplace add Timurtek/zengin
+/plugin install zengin@zengin
 ```
 
 ## Releasing

@@ -1,5 +1,33 @@
 # @zenginui/registry
 
+## 0.6.0
+
+### Minor Changes
+
+- 74d9edc: `zengin agents` writes the design-system section of `AGENTS.md` from the project's own definitions: the components, the color tokens, and the check to run. Everything outside its markers is kept. New projects get it, with a `CLAUDE.md` that imports it, and `add`, `define --write` and `upgrade --write` keep it current.
+- e13df2c: Two analytics templates: `marketing-report`, a report a client can read, with the team's notes, and `saas-metrics`, recurring revenue, customers, churn and trials. Both start on sample data, open a CSV in the browser, and take your own rows through one function. `@zenginui/data` no longer mistakes what moved a level for the level itself: `new_mrr` and `churned_mrr` are added up, where only the last day was counted. A board's table wraps a long heading instead of cutting off its last column, and it prints on two pages.
+- bf07841: Charts in the brand's own colors. `zengin brand` works out chart series 2 to 5 from the primary, kept apart for color-blind readers and clear of the status colors. `zengin brand --charts` adds them to a brand file you already have, and `zengin show` uses them even when the file has none. Also shares of 100%: `share` on `LineChart` and `BarChart`, `"share": true` in a view, `--share` in `zengin show`, with the part that moved most in the title.
+- 72e809f: The rest of the chart families. New components: `DonutChart`, `ScatterChart` and `BarList`. `LineChart` stacks with `stacked`; `BarChart` takes a series as a line over the bars with `line`, and touches its bars for a histogram with `joined`. `zengin show` draws them all, adds `combo` and `histogram`, and refuses a combo whose two measures are in different units.
+- 74d9edc: `LineChart` and `BarChart`: series you do not tone take `color.primary` and then four new tokens, `color.series-2` to `color.series-5`, instead of running into success, warning and danger. They are tested in every theme for color-blind separation, contrast and distance from the status colors. **Charts with two or more untoned series change color.**
+  
+  Both charts are redrawn: slim rounded bars, fills that fade to the baseline, a dashed grid, the legend above the plot, a clearer readout, and lines and bars that draw in once (not with reduced motion). Smooth curves no longer overshoot the data. `BarChart` takes `stacked` for parts of a total, and `neutral` is now a quiet gray for the series you compare against.
+  
+  Values may be `null`: a missing bar is not drawn and a line breaks, where both used to be a mistake or a zero. The plot is one tab stop with arrow keys, and every chart carries its values as a table, on screen with `showTable`. `ChartSeries["values"]` is now `(number | null)[]`.
+  
+  `LineChart` reads real dates: `dates` places points at their true distance in time with calendar ticks, absent days are bridged with dots and missing ones are hatched. `compare` on a series draws it as the previous period, `partial` marks a period still running, `notes` and `peak` name what matters, and `endLabels` names lines where they end. **A line without a fill no longer starts at zero**, so small changes are visible; `baseline="zero"` brings it back. Sparklines use their full height too.
+  
+  Charts are in server-rendered HTML before any script runs. `format` describes values as plain data (`"percent"`, `{ "currency": "USD" }`), so a chart can be written in JSON. Long value labels get the room they need, and a finger on a chart no longer stops the page from scrolling. A theme whose primary is too pale for a line sets `--color-chart-line`, as Brutal now does.
+- f2af1bb: `Board`, a live dashboard from a table: key numbers that choose the chart, a date range, a comparison, filters, click a name to filter the rest, and one cursor through every chart of time. It keeps the last good numbers while rows are loaded again and when that fails. It prints on white, and each view saves as PNG, SVG or CSV. `@zenginui/data` gains `buildBoard`, `toQuery`, `fromQuery` and `toCsv`. `LineChart` and `BarChart` take `cursor` and `onCursorChange`, `DonutChart` takes `onSelect`, and `selected` in `BarList` and `DonutChart` can be several names.
+- c873c85: Hovering a chart glides. The cursor and its dots travel along the line on a spring, the panel trails a little behind, the date rolls, and the chart steps back around the point being read. With reduced motion, everything is in place at once. No new dependency.
+
+### Patch Changes
+
+- b0996c9: Chart series 2 and 3 are brighter on dark surfaces, and the rows of a `BarList` that are not selected stay readable.
+- 84679ea: A component that keeps parts of itself in files beside it, such as the map's outlines, arrives whole in a project. `npm create zengin` takes any name for a project, including one that is also a command, such as `report`.
+- Updated dependencies [74d9edc]
+- Updated dependencies [74d9edc]
+  - @zenginui/engine@0.10.0
+
 ## 0.5.5
 
 ### Patch Changes

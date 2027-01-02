@@ -11,6 +11,7 @@ const meta = {
   argTypes: argTypesFor("StatTile"),
   args: { label: "Monthly revenue", value: "£48,210", delta: 12.4, series: SERIES, caption: "vs previous 30 days", size: "md" },
   parameters: {
+    theme: "both",
     docs: {
       description: {
         component: `One number, its direction, and its recent shape. The colour of the change is a judgment about the metric rather than the sign of the number, so the tile asks which it is. ${classNameAllow("StatTile")}`,

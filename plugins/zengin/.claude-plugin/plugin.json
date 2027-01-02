@@ -1,0 +1,18 @@
+{
+  "name": "zengin",
+  "version": "0.1.0",
+  "description": "Turn a CSV or JSON table into a checked chart or dashboard in your own brand, and keep UI code on your design system.",
+  "author": {
+    "name": "Timurtek",
+    "url": "https://timurtek.com"
+  },
+  "homepage": "https://zengin.timurtek.com",
+  "repository": "https://github.com/Timurtek/zengin",
+  "license": "MIT",
+  "keywords": [
+    "charts",
+    "dashboard",
+    "csv",
+    "design-system"
+  ]
+}
