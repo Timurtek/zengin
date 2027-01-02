@@ -1,0 +1,91 @@
+{
+  "schema": "zengin-report/1",
+  "generatedAt": "2027-01-02T02:38:20.643Z",
+  "repo": {
+    "name": "examples/zengin-docs",
+    "ref": "main",
+    "commit": "c76a45b384a42d458f77da959f4575039729f5dd"
+  },
+  "system": {
+    "package": "@zenginui/ui",
+    "version": "0.3.0"
+  },
+  "filesChecked": 6,
+  "summary": {
+    "total": 0,
+    "bySeverity": {
+      "error": 0,
+      "warn": 0,
+      "info": 0
+    },
+    "byRule": {},
+    "byFile": {}
+  },
+  "violations": [],
+  "inventory": {
+    "files": 6,
+    "consumerFiles": 5,
+    "ownedFiles": 0,
+    "suppressions": 0,
+    "suppressionsWithoutReason": 0,
+    "components": {
+      "Button": {
+        "uses": 6,
+        "files": 1
+      },
+      "Badge": {
+        "uses": 2,
+        "files": 1
+      },
+      "Tooltip": {
+        "uses": 2,
+        "files": 1
+      },
+      "Sheet": {
+        "uses": 4,
+        "files": 1
+      },
+      "Icon": {
+        "uses": 9,
+        "files": 1
+      },
+      "TextField": {
+        "uses": 1,
+        "files": 1
+      },
+      "Markdown": {
+        "uses": 1,
+        "files": 1
+      },
+      "LineChart": {
+        "uses": 2,
+        "files": 1
+      },
+      "BarList": {
+        "uses": 1,
+        "files": 1
+      },
+      "DonutChart": {
+        "uses": 1,
+        "files": 1
+      },
+      "ScatterChart": {
+        "uses": 1,
+        "files": 1
+      },
+      "MapChart": {
+        "uses": 1,
+        "files": 1
+      },
+      "Board": {
+        "uses": 1,
+        "files": 1
+      }
+    },
+    "uncontracted": [
+      "Icon"
+    ]
+  },
+  "suppressions": [],
+  "owned": []
+}
