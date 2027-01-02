@@ -2,7 +2,7 @@
 
 export const REPO = "https://github.com/Timurtek/zengin";
 export const NPM = "https://www.npmjs.com/org/zenginui";
-/** The Zengin Design System file on the Figma Community: variables, themes and the 39 components. */
+/** The Zengin Design System file on the Figma Community: variables, themes and the 44 components. */
 export const FIGMA = "https://www.figma.com/community/file/1690362604194768605";
 
 /**

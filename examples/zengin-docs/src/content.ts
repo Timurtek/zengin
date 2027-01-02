@@ -677,7 +677,7 @@ Zengin UI exports \`Icon\`, a vocabulary of 63 named glyphs, and the components 
     isNew: true,
     body: `# Figma
 
-Zengin UI has a Figma file: [Zengin Design System on the Figma Community](https://www.figma.com/community/file/1690362604194768605). Duplicate it and you have the variables, six themes, the text styles and 39 components, each with the props the code has. The newest ones, such as \`Board\` and \`MapChart\`, are in the code and not in the file yet.
+Zengin UI has a Figma file: [Zengin Design System on the Figma Community](https://www.figma.com/community/file/1690362604194768605). Duplicate it and you have the variables, six themes, the text styles and all 44 components, each with the props the code has.
 
 It is generated, not redrawn. That is the only way a design file stays true: the variables come from \`zengin/tokens.json\` and \`tokens.dark.json\`, and the components are built against \`zengin/components.json\`, the same files the engine checks code against.
 

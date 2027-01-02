@@ -13,7 +13,7 @@ export function Figma() {
           <span className="eyebrow">Figma</span>
           <div className="section__head-text">
             <h2 className="title">The same system in Figma</h2>
-            <p className="lead">Variables named like the tokens, six themes in light and dark, and 39 components with the props the code has. Duplicate it from the Figma Community.</p>
+            <p className="lead">Variables named like the tokens, six themes in light and dark, and 44 components with the props the code has. Duplicate it from the Figma Community.</p>
           </div>
         </div>
         <div className="system">
