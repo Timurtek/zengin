@@ -69,6 +69,40 @@ describe("zengin show", () => {
     expect(existsSync(join(dir, "sales.chart.html"))).toBe(false);
   });
 
+  it("makes a board that carries only the columns it uses, and says which", () => {
+    put("crm.csv", "date,region,email,revenue,cost\n" + Array.from({ length: 40 }, (_, i) => `2026-01-${String((i % 31) + 1).padStart(2, "0")},${i % 3 ? "North" : "South"},p${i}@example.com,$${i + 1}.00,$${i}.50`).join("\n"));
+    const r = show("crm.csv", "--board", "--lower-is-better", "cost", "--title", "Sales <b>so far</b>");
+    expect([r.code, r.err]).toEqual([0, ""]);
+    expect(r.out).toMatch(/The page holds 40 rows of date, region, revenue, cost,/);
+    const html = read("crm.board.html");
+    expect(html).toContain("z-board__tile");
+    expect(html).not.toContain("@example.com");
+    expect(html).not.toContain("<b>so far");
+    const j = JSON.parse(show("crm.csv", "--board", "--json").out);
+    expect(j.views[0]).toMatchObject({ title: "Revenue" });
+  });
+
+  it("opens a board on the longest stretch it can compare, and adds up what is in it", () => {
+    put("d.csv", "date,revenue\n" + Array.from({ length: 100 }, (_, i) => `${new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10)},$${i < 70 ? 1 : 2}.00`).join("\n"));
+    const j = JSON.parse(show("d.csv", "--board", "--json").out);
+    expect(j.views[0].chart).toMatchObject({ total: 60, range: { from: "2026-03-12", to: "2026-04-10" }, change: { now: 60, before: 30 } });
+  });
+
+  it("draws every view of a spec, and refuses them together when one would mislead", () => {
+    put("sales.csv", SALES);
+    put("ok.json", JSON.stringify({ source: "sales.csv", views: [{ chart: "stat", measure: "revenue" }, { measure: "revenue", by: "date" }, { chart: "donut", measure: "revenue", by: "region" }] }));
+    expect(show("--spec", "ok.json")).toMatchObject({ code: 0, out: expect.stringContaining("Wrote sales.board.html") });
+    put("bad.json", JSON.stringify({ source: "sales.csv", views: [{ chart: "stat", measure: "revenue" }, { chart: "bar", measure: "price", agg: "sum", by: "region" }] }));
+    expect(show("--spec", "bad.json", "--out", "bad.html")).toMatchObject({ code: 1, out: expect.stringContaining("Refused (sum-of-average) at views[1].agg") });
+    expect(existsSync(join(dir, "bad.html"))).toBe(false);
+    expect(show("sales.csv", "--board", "--by", "region").err).toContain("--spec");
+  });
+
+  it("prints each bar's number and the dates, so that nobody has to run it twice", () => {
+    put("sales.csv", SALES);
+    expect(show("sales.csv", "--by", "region").out).toMatch(/North: \$60\.00 \(71\.4%\)\n {2}South: \$24\.00 \(28\.6%\)\nDates: 2026-01-01 to 2026-01-12\./);
+  });
+
   it("does not overwrite a file it did not write", () => {
     put("sales.csv", SALES);
     put("mine.html", "mine");
@@ -83,6 +117,11 @@ describe("zengin show", () => {
     put("src/theme/brand.css", ":root { --color-primary: #123456; }");
     show("sales.csv");
     expect(read("sales.chart.html")).toContain("#123456");
+    // The fonts a brand names are linked from the project's own page.
+    put("index.html", '<head><link rel="stylesheet" data-zengin="fonts" href="https://fonts.googleapis.com/css2?family=Inter&amp;display=swap"><link rel="stylesheet" href="https://example.com/x.css"></head>');
+    show("sales.csv");
+    expect(read("sales.chart.html")).toContain('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter&amp;display=swap">');
+    expect(read("sales.chart.html")).not.toContain("example.com");
     show("sales.csv", "--no-brand");
     expect(read("sales.chart.html")).not.toContain("#123456");
   });

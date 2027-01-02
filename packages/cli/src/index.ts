@@ -39,7 +39,7 @@ Usage:
   zengin brand --name <name>          a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
   zengin tokens                       zengin/tokens*.json to src/styles/generated/tokens.css
   zengin mock <presets...>            typed, seeded mock data modules into src/mock (users, customers, invoices, ...)
-  zengin show <table.csv>             one chart from a CSV or JSON table, chosen by fixed rules, as a page that opens anywhere
+  zengin show <table.csv>             one chart from a CSV or JSON table, or a whole board with --board, as a page that opens anywhere
   zengin figma export                 tokens to a Figma Variables payload (figma/variables.json)
   zengin figma import <local.json>    variables exported from Figma back into the token files, with a report
   zengin figma connect                Code Connect files from zengin/components.json
@@ -98,6 +98,9 @@ Mock options:
   --out <dir>           where the modules go (default: src/mock)
 
 Show options:
+  --board               a board instead of one chart: key numbers, charts that filter each other, dates, print. A spec with several views makes one too
+  --title <text>        the heading (default: what the chart says; for a board, the file's name)
+  --lower-is-better <column>  on a board, a fall in this one is good news; repeatable
   --measure <column>    what to measure (default: the amount the table is most likely about)
   --by <column>         what to go by: a date, or a column of names
   --against <column>    a second measure: the other axis of a scatter, the line of a combo
@@ -114,7 +117,7 @@ Show options:
   --currency <code>     the currency of amounts that do not say, such as USD
   --spec <json>         all of this from a file, with what the columns mean under "fields"
   --brand <file>        the brand to wear (default: src/theme/brand.css when it exists); --no-brand for none
-  --out <file>          where the page goes (default: <table>.chart.html)
+  --out <file>          where the page goes (default: <table>.chart.html, or <table>.board.html)
   --json                what was read, chosen and computed, as JSON; writes a page only with --out
   Exits 1 when the chart would mislead, with the reason and the fix.
 
@@ -193,7 +196,7 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
   const scaffold: ScaffoldOptions = { storybook: true, force: false, list: false, write: false };
   const doctor: Parsed["doctor"] = { fix: false };
   const audit: Parsed["audit"] = {};
-  const show: ShowOptions = { view: {}, where: [] };
+  const show: ShowOptions = { view: {}, where: [], lowerIsBetter: [] };
   let rawFormat: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
@@ -336,6 +339,9 @@ function showOption(show: ShowOptions, arg: string, next: () => string): boolean
   else if (name === "--currency") show.currency = value().toUpperCase();
   else if (name === "--spec") show.spec = value();
   else if (name === "--json") show.json = true;
+  else if (name === "--board") show.board = true;
+  else if (name === "--title") show.title = value();
+  else if (name === "--lower-is-better") show.lowerIsBetter.push(value());
   else return false;
   return true;
 }

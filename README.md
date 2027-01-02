@@ -90,6 +90,15 @@ commit.
 cp -r skills/zengin .claude/skills/zengin
 ```
 
+### Claude Code plugin
+
+[`plugins/zengin`](plugins/zengin) carries that skill and `show-data`, which answers "show me this data" with `zengin show`: a chart or a dashboard from a CSV or JSON table, in the project's brand.
+
+```text
+/plugin marketplace add Timurtek/zengin
+/plugin install zengin@zengin
+```
+
 ## Releasing
 
 Releases are automated with [Changesets](https://github.com/changesets/changesets). A change a consumer should know about ships with a changeset file in `.changeset/` naming the packages and bumps. On push to `main`, the release workflow opens a "Version packages" pull request that applies the pending bumps and changelogs; merging it publishes the affected packages to npm with provenance. Internal dependents are bumped automatically, so a change to the engine releases new patch versions of the surfaces that depend on it.

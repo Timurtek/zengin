@@ -20,6 +20,8 @@ html, body { margin: 0; background: var(--color-surface); }
 .zs-scroll thead th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 400; }
 .zs-scroll tbody th { font-weight: 500; }
 .zs footer { margin-top: var(--spacing-8); padding-top: var(--spacing-4); border-top: 1px solid var(--zs-rule); color: var(--color-text-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.zs-board { max-width: 1200px; margin-inline: auto; }
+@media print { #chart { padding: 0; } }
 @media print { .zs-scroll { max-height: none; } }
 .zs .z-barlist__key { margin-bottom: var(--spacing-3); }
 .zs [data-kind="scatter"] { margin-top: var(--spacing-6); }

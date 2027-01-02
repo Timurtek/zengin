@@ -1,3 +1,4 @@
+import { isContact } from "./choose.js";
 import type { ChartData } from "./compute.js";
 import { build } from "./index.js";
 import { defaultAgg, type BoardSpec, type ViewSpec } from "./spec.js";
@@ -65,7 +66,7 @@ export function proposeViews(table: Table): ViewSpec[] {
   const numbers = table.fields.filter((f) => f.role === "additive" || f.kind === "ratio").sort((a, b) => Number(b.kind === "money") - Number(a.kind === "money") || Number(b.decimals > 0) - Number(a.decimals > 0)).slice(0, 4);
   const first = numbers.find((f) => f.role === "additive");
   const date = table.fields.find((f) => f.kind === "date" && f.distinct > 1);
-  const names = table.fields.filter((f) => isName(f) && f.distinct > 1 && f.distinct <= 50).slice(0, 2);
+  const names = table.fields.filter((f) => isName(f) && !isContact(f) && f.distinct > 1 && f.distinct <= 50).slice(0, 2);
   const measure = first ? { measure: first.name } : {};
   return [
     ...(numbers.length ? numbers.map((f): ViewSpec => ({ chart: "stat", measure: f.name })) : [{ chart: "stat" } as ViewSpec]),

@@ -21,7 +21,14 @@ function mainMeasure(table: Table): Field | null {
 }
 
 /** How well a column of words divides the rows: a handful of groups reads best. */
-const groups = (f: Field): number => (f.kind !== "category" || f.distinct < 2 || f.distinct > 50 ? 0 : f.distinct <= 7 ? 1 : f.distinct <= 12 ? 0.9 : f.distinct <= 25 ? 0.7 : 0.4);
+/** Emails and phone numbers: a way to reach a person. Charted only when asked for by name. */
+export const isContact = (f: Field): boolean => {
+  const words = f.values.filter((v): v is string => typeof v === "string");
+  const like = words.filter((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || (/^\+?[\d\s().-]{9,20}$/.test(v) && !/^\d{4}-\d\d/.test(v))).length;
+  return f.kind === "category" && words.length > 0 && like * 2 > words.length;
+};
+
+const groups = (f: Field): number => (isContact(f) || f.kind !== "category" || f.distinct < 2 || f.distinct > 50 ? 0 : f.distinct <= 7 ? 1 : f.distinct <= 12 ? 0.9 : f.distinct <= 25 ? 0.7 : 0.4);
 
 /**
  * Charts that fit, best first, each with its reasons. Anything given is kept and only the rest is chosen.

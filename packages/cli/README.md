@@ -12,7 +12,7 @@ zengin theme [name]         list the registry's themes, or swap this project's b
 zengin brand --name <name>  a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
 zengin tokens               zengin/tokens*.json to src/styles/generated/tokens.css
 zengin figma export|import|connect|plugin   tokens to Figma variables and back, Code Connect, the plugin
-zengin show <table.csv>     one chart from a CSV or JSON table, as a page that opens anywhere
+zengin show <table.csv>     one chart from a CSV or JSON table, or a board with --board, as a page that opens anywhere
 zengin mock <presets...>    typed, seeded mock data modules into src/mock
 zengin registry build       the registry, from a Zengin repository checkout
 zengin report, rollup       drift and adoption, per repository and across them
@@ -126,11 +126,14 @@ zengin brand --name Nova --primary "#7C3AED"  # from a color alone
 zengin show sales.csv                                         # reads it, picks a chart, writes sales.chart.html
 zengin show sales.csv --measure revenue --by product          # your choice of columns
 zengin show sales.csv --measure revenue --range last-30-days --compare --as-of 2026-12-30
+zengin show sales.csv --board                                 # key numbers, charts that filter each other, dates, print: sales.board.html
 zengin show sales.csv --json                                  # what was read, chosen and computed; writes no page
 zengin show --spec chart.json                                 # the same settings from a file
 ```
 
 The page is one HTML file that works offline, in the project's own brand when `src/theme/brand.css` exists. It holds the grouped numbers, not the rows. A brand that imports fonts from Google still asks Google for them.
+
+`--board` writes a dashboard instead: the [`Board`](../ui) component with the views it proposes, or the ones in the spec. A spec with several views makes a board without the flag. With daily dates it opens on the longest of 90, 30 or 7 days that has as many days before it to compare with. A board's filters need the rows, so its page holds the columns it uses, and no others; the command lists them. Emails and phone numbers are charted only when a spec names them.
 
 Fixed rules do the work, with no model involved. Ratios are divided after adding up, never averaged; missing days are gaps, not zeros; a totals row is not counted twice. A chart that would mislead is refused with exit code 1, the reason and the fix: adding up prices or ids, two currencies on one axis, bars that do not start at zero. See [@zenginui/data](../data) for the rules and the spec format.
 

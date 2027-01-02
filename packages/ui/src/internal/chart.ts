@@ -36,7 +36,7 @@ export function formats(format?: ValueFormat, formatValue?: (n: number) => strin
   // A fixed locale: the server and the browser have to write the same text.
   const intl = (o: Intl.NumberFormatOptions) => (n: number) => new Intl.NumberFormat("en-US", o).format(n);
   if (format === "percent") return { full: intl({ style: "percent", maximumFractionDigits: 1 }), axis: intl({ style: "percent", maximumFractionDigits: 1 }) };
-  if (format === "number") return { full: intl({ maximumFractionDigits: 2 }), axis: intl({ notation: "compact", maximumFractionDigits: 1 }) };
+  if (format === "number") return { full: (n) => intl({ maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2 })(n), axis: intl({ notation: "compact", maximumFractionDigits: 1 }) };
   const money = { style: "currency", currency: format.currency } as const;
   const [whole, cents] = [intl({ ...money, maximumFractionDigits: 0 }), intl(money)];
   const compact = intl({ ...money, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });

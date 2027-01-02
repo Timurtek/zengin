@@ -1,4 +1,4 @@
-import { build, DataError, formatValue, readTable, recommend, type BoardSpec, type ChartData, type Field, type FieldSpec, type Notice, type Problem, type Table, type ViewSpec } from "@zenginui/data";
+import { build, buildBoard, DataError, formatValue, proposeViews, readTable, recommend, startState, validate, type BoardData, type BoardSpec, type ChartData, type Field, type FieldSpec, type Notice, type Problem, type Table, type ViewSpec } from "@zenginui/data";
 import { LAYOUT } from "@zenginui/registry";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -12,6 +12,10 @@ export interface ShowOptions {
   spec?: string;
   currency?: string;
   json?: boolean;
+  /** Several views that filter each other, in one page. A spec with more than one view asks for the same. */
+  board?: boolean;
+  title?: string;
+  lowerIsBetter: string[];
   out?: string;
   force?: boolean;
   brandCss?: string;
@@ -27,7 +31,7 @@ const DRAWN = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "sc
 const plain = (s: string): string => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, " ");
 const count = (n: number, what: string): string => `${n.toLocaleString("en-US")} ${what}${n === 1 ? "" : "s"}`;
 
-/** `zengin show <table>`: one chart, as a page that opens anywhere. */
+/** `zengin show <table>`: one chart, or a board with --board, as a page that opens anywhere. */
 export async function runShow(file: string | undefined, opts: ShowOptions, cwd: string): Promise<{ text: string; exitCode: number }> {
   try {
     return await show(file, opts, cwd);
@@ -78,8 +82,13 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
     if (!table.notices.some((n) => n.code === "unpivoted")) table = readTable(input, { fields });
   }
 
-  const views = Array.isArray(spec.views) ? spec.views.length : 1;
-  const result = build({ ...spec, ...(views > 1 ? { views: spec.views!.slice(0, 1) } : {}) }, table);
+  if (opts.board || (Array.isArray(spec.views) && spec.views.length > 1)) {
+    if (flags) throw new Error("A board takes its charts from a spec, or picks its own. Leave out --measure, --by and the rest, or put them in --spec under \"views\".");
+    return board(spec, table, source, opts, cwd);
+  }
+  if (opts.lowerIsBetter.length) throw new Error("--lower-is-better is for a board: add --board.");
+
+  const result = build(spec, table);
   const chart = result.charts[0] ?? null;
   const missing = chart && !DRAWN.includes(chart.chart) ? `a ${chart.chart}` : result.views[0]?.log ? "a log scale" : null;
   const problems: Problem[] = missing ? [...result.problems, { code: "not-drawn-yet", level: "error", message: `The numbers are right, but Zengin cannot draw ${missing} yet.`, fix: `Drawn today: ${DRAWN.join(", ")}.` }] : result.problems;
@@ -87,13 +96,10 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   const notices = [...table.notices, ...(chart?.notices ?? [])];
   const suggestions = recommend(table, {}, { ...spec, views: undefined }).filter((s) => DRAWN.includes(s.view.chart));
 
-  const project = opts.dir ? resolve(cwd, opts.dir) : cwd;
   let written: string | undefined;
   if (ok && chart && !(opts.json && !opts.out)) {
-    const out = resolve(cwd, opts.out ?? `${basename(source).replace(/\.[^.]+$/, "")}.chart.html`);
-    if (existsSync(out) && !opts.force && !readFileSync(out, "utf8").includes(MARK)) throw new Error(`${relative(cwd, out)} exists and was not written by zengin show. Choose another --out, or --force.`);
-    writeFileSync(out, await page(chart, basename(source), [...problems.map((p) => p.message), ...notices.filter((n) => n.level === "warn" || n.code === "total-rows" || n.code === "folded").map((n) => n.message)], brandOf(project, opts)));
-    written = (relative(cwd, out) || out).replace(/\\/g, "/");
+    const title = opts.title ?? chart.title;
+    written = await write({ kind: "chart", chart, source: basename(source), ...(opts.title ? { title } : {}), notes: [...new Set([...problems.map((p) => p.message), ...notices.filter((n) => n.level === "warn" || n.code === "total-rows" || n.code === "folded").map((n) => n.message)])] }, title, source, opts, cwd);
   }
 
   if (opts.json) {
@@ -105,11 +111,101 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   const why = flags ? undefined : suggestions.find((s) => s.view.chart === chart!.chart)?.reasons[0];
   lines.push(`${chart!.title}, as a ${chart!.chart}${why ? `: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ""}.`);
   if (chart!.total !== null) lines.push(`Total: ${formatValue(chart!.total, chart!.format)} from ${count(chart!.rowsUsed, "row")}.`);
-  if (views > 1) lines.push(`The spec has ${views} views; this shows the first.`);
+  // The numbers themselves, so that nobody has to open the page, or run this again, to quote one.
+  const only = chart!.series.length === 1 && !chart!.grain && chart!.chart !== "scatter" ? chart!.series[0]! : null;
+  const whole = chart!.agg === "sum" || chart!.agg === "rows" ? chart!.total : null;
+  if (only) for (const [i, l] of chart!.labels.slice(0, 12).entries()) lines.push(`  ${l}: ${formatValue(only.values[i] ?? null, chart!.format)}${whole && only.values[i] ? ` (${((only.values[i]! / whole) * 100).toFixed(1)}%)` : ""}`);
+  if (only && chart!.labels.length > 12) lines.push(`  and ${chart!.labels.length - 12} more, in the page.`);
+  const days = table.fields.find((f) => f.kind === "date" && f.distinct > 1)?.values.filter((v): v is string => typeof v === "string") ?? [];
+  const [from, to] = chart!.range ? [chart!.range.from, chart!.range.to] : [days.reduce((m, d) => (d < m ? d : m), days[0] ?? ""), days.reduce((m, d) => (d > m ? d : m), "")];
+  if (from && !opts.where.length) lines.push(`Dates: ${from} to ${to}.`);
   const others = suggestions.slice(0, 5).filter((s) => s.view.chart !== chart!.chart || s.view.by !== result.views[0]?.by?.name);
   if (!flags && others.length) lines.push("Also fits:", ...others.slice(0, 3).map((s) => `  --chart ${s.view.chart} --measure ${shell(s.view.measure)}${s.view.by ? ` --by ${shell(s.view.by)}` : ""}`).map((l) => l.replace(" --measure undefined", "")));
   const warned = problems.filter((p) => p.level === "warn").map((p): Notice => ({ code: p.code, level: "warn", message: p.message, ...(p.fix ? { fix: p.fix } : {}) }));
   return { text: plain(lines.join("\n") + noticeText([...warned, ...notices]) + `\nWrote ${written}`), exitCode: 0 };
+}
+
+/** Days back a board opens on: the longest stretch with as long a stretch before it to compare with. Null shows every day. */
+function openingRange(table: Table): string | null {
+  const date = table.fields.find((f) => f.kind === "date" && f.distinct > 1);
+  if (date?.grain !== "day") return null;
+  const days = date.values.filter((v): v is string => typeof v === "string");
+  const [from, to] = [days.reduce((m, d) => (d < m ? d : m)), days.reduce((m, d) => (d > m ? d : m))];
+  const n = [90, 30, 7].find((d) => d * 2 <= (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1);
+  return n ? `last-${n}-days` : null;
+}
+
+/** Only the columns the board shows, filters by or works its numbers out from: a page is sent to people, and a name or an email nobody charted has no place in it. */
+function trim(table: Table, spec: BoardSpec): Table {
+  const keep = new Set<string | undefined>([table.fields.find((f) => f.kind === "date" && f.distinct > 0)?.name, ...Object.keys(spec.where ?? {})]);
+  for (const v of spec.views ?? []) for (const c of [v.measure, v.against, v.by, v.split]) keep.add(c);
+  for (const f of table.fields) if (keep.has(f.name)) for (const c of [f.currencyField, ...(f.of ?? [])]) keep.add(c);
+  return { ...table, lines: [], fields: table.fields.filter((f) => keep.has(f.name)), notices: table.notices.filter((n) => !n.column || keep.has(n.column)) };
+}
+
+async function board(given: BoardSpec, table: Table, source: string, opts: ShowOptions, cwd: string): Promise<{ text: string; exitCode: number }> {
+  for (const c of opts.lowerIsBetter) if (!table.fields.some((f) => f.name === c)) throw new Error(`--lower-is-better ${c}: no such column. Columns: ${table.fields.map((f) => f.name).join(", ")}.`);
+  let spec: BoardSpec = given;
+  const left: Problem[] = [];
+  if (!spec.views?.length) {
+    // Its own choice of views: one that would mislead is left out and named, instead of refusing them all.
+    const views = proposeViews(table).filter((view) => {
+      const wrong = validate({ ...given, views: [view] }, table).problems.filter((p) => p.level === "error");
+      left.push(...wrong);
+      return !wrong.length;
+    });
+    const range = given.range === undefined ? openingRange(table) : null;
+    if (views.length) spec = { ...given, ...(range ? { range, compare: "previous-period" as const } : {}), views };
+  }
+  const checked = validate(spec, table);
+  const problems: Problem[] = [...checked.problems];
+  checked.views.forEach((v, i) => {
+    if (v?.log) problems.push({ code: "not-drawn-yet", level: "error", path: `views[${i}].scale`, message: "The numbers are right, but Zengin cannot draw a log scale yet.", fix: "Leave out the scale." });
+  });
+  const ok = spec.views?.length ? !problems.some((p) => p.level === "error") : false;
+  const refused = ok || problems.some((p) => p.level === "error") ? problems : left;
+  const small = trim(table, spec);
+  const data: BoardData | null = ok ? buildBoard(spec, small) : null;
+  const title = opts.title ?? titleOf(source);
+
+  let written: string | undefined;
+  if (data && !(opts.json && !opts.out)) {
+    const { source: _, fields: __, ...rest } = spec;
+    written = await write({ kind: "board", title, source: basename(source), table: small, spec: rest, lowerIsBetter: opts.lowerIsBetter }, title, source, opts, cwd);
+  }
+  const held = small.fields.map((f) => f.name);
+  if (opts.json) {
+    const fields = table.fields.map(({ values: _, ...f }) => f);
+    const views = data?.parts.map((p) => ({ title: p.title, chart: p.chart })) ?? [];
+    return { text: JSON.stringify({ ok, source: basename(source), rows: table.size, fields, notices: table.notices, problems: ok ? [...problems, ...left] : refused, title, finding: data?.finding ?? null, views, filters: data?.filters.map((f) => f.name) ?? [], ...(written ? { written, columnsInPage: held } : {}) }, null, 2), exitCode: ok ? 0 : 1 };
+  }
+  const width = Math.min(24, Math.max(...table.fields.map((f) => f.name.length)));
+  const lines = [`${basename(source)}: ${count(table.size, "row")}, ${count(table.fields.length, "column")}.`, ...table.fields.map((f) => `  ${f.name.padEnd(width)}  ${meaning(f)}`), ""];
+  if (!data) return { text: plain(lines.join("\n") + "\n" + refusal(refused) + noticeText(table.notices)), exitCode: 1 };
+
+  const shown = data.parts.find((p) => p.chart?.range)?.chart?.range;
+  const state = startState(spec);
+  lines.push(`${data.finding ?? title}.`, shown && state.range ? `Opens on ${shown.from} to ${shown.to}${state.compare ? ", against the same number of days before" : ""}. The reader can change the dates.` : "Opens on every row.");
+  for (const p of data.parts) {
+    const d = p.chart;
+    const change = d?.change?.ratio;
+    lines.push(`  ${d?.chart ?? p.view.chart ?? "chart"}: ${p.title}${d && d.total !== null && d.chart !== "scatter" ? `, ${formatValue(d.total, d.format)}` : ""}${typeof change === "number" ? ` (${change > 0 ? "+" : ""}${(change * 100).toFixed(1)}%)` : ""}`);
+  }
+  for (const p of left) lines.push(`Left out (${p.code}): ${p.message}`);
+  lines.push(`The page holds ${count(small.size, "row")} of ${held.join(", ")}, so that its filters work. Whoever gets the file can read them.`);
+  const warned = problems.map((p): Notice => ({ code: p.code, level: "warn", message: p.message, ...(p.fix ? { fix: p.fix } : {}) }));
+  return { text: plain(lines.join("\n") + noticeText([...warned, ...table.notices]) + `\nWrote ${written}`), exitCode: 0 };
+}
+
+const nameOf = (source: string): string => basename(source).replace(/\.[^.]+$/, "");
+const titleOf = (source: string): string => nameOf(source).replace(/[-_]+/g, " ").trim().replace(/^./, (c) => c.toUpperCase()) || "Board";
+
+async function write(data: PageData, title: string, source: string, opts: ShowOptions, cwd: string): Promise<string> {
+  const out = resolve(cwd, opts.out ?? `${nameOf(source)}.${data.kind}.html`);
+  if (existsSync(out) && !opts.force && !readFileSync(out, "utf8").includes(MARK)) throw new Error(`${relative(cwd, out)} exists and was not written by zengin show. Choose another --out, or --force.`);
+  const project = opts.dir ? resolve(cwd, opts.dir) : cwd;
+  writeFileSync(out, await page(data, title, brandOf(project, opts), fontsOf(project, opts)));
+  return (relative(cwd, out) || out).replace(/\\/g, "/");
 }
 
 const shell = (s: string | undefined): string => (s && /[^\w.-]/.test(s) ? `"${s}"` : String(s));
@@ -137,6 +233,15 @@ function noticeText(notices: Notice[]): string {
   return "\n\nWorth knowing:\n" + notices.map((n) => `  ${n.level === "warn" ? "!" : "-"} ${n.message}${n.lines?.length ? ` (line ${n.lines.join(", ")})` : ""}${n.fix ? `\n    ${n.fix}` : ""}`).join("\n");
 }
 
+/** The fonts link zengin theme and zengin brand keep in index.html. Google's only: the page may load no other. */
+function fontsOf(project: string, opts: ShowOptions): string {
+  const path = join(project, "index.html");
+  if (opts.noBrand || opts.brandCss || !existsSync(path)) return "";
+  const tag = (readFileSync(path, "utf8").match(/<link\b[^>]*>/g) ?? []).find((t) => t.includes('data-zengin="fonts"'));
+  const href = /href="(https:\/\/fonts\.googleapis\.com\/[^"<>]*)"/.exec(tag ?? "")?.[1];
+  return href ? `<link rel="stylesheet" href="${href}">\n` : "";
+}
+
 /** The project's own brand file, found where zengin brand and zengin theme write it. */
 function brandOf(project: string, opts: ShowOptions): string {
   if (opts.noBrand) return "";
@@ -151,12 +256,16 @@ function brandOf(project: string, opts: ShowOptions): string {
 const escape = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const inStyle = (css: string): string => css.replace(/<\/(?=style)/gi, "<\\/");
 
-async function page(chart: ChartData, source: string, notes: string[], brand: string): Promise<string> {
+/** What the page is given. The same shapes as in show/page.tsx and show/board.tsx, which are bundled apart from this. */
+type PageData =
+  | { kind: "chart"; chart: ChartData; source: string; notes: string[]; title?: string }
+  | { kind: "board"; title: string; source: string; table: Table; spec: BoardSpec; lowerIsBetter: string[] };
+
+async function page(data: PageData, title: string, brand: string, fonts: string): Promise<string> {
   const at = (f: string): URL => new URL(`./show/${f}`, import.meta.url);
   const { render } = (await import(at("server.js").href)) as { render(data: unknown): string };
-  const data = { chart, source, notes: [...new Set(notes)] };
-  // The page may load nothing but its own text, and fonts from Google when the brand asks for them.
-  const policy = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  // The page may load nothing but its own text, and fonts from Google when the brand asks for them. A board draws its own saved pictures.
+  const policy = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -164,14 +273,14 @@ async function page(chart: ChartData, source: string, notes: string[], brand: st
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${MARK}
-<title>${escape(chart.title)}</title>
-<style>${inStyle(readFileSync(at("page.css"), "utf8"))}</style>
+<title>${escape(title)}</title>
+${fonts}<style>${inStyle(readFileSync(at("page.css"), "utf8"))}</style>
 <style>${inStyle(brand)}</style>
 </head>
 <body>
 <main id="chart">${render(data)}</main>
 <script type="application/json" id="data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>
-<script>${readFileSync(at("client.js"), "utf8").replace(/<\/(?=script)/gi, "<\\/")}</script>
+<script>${readFileSync(at(data.kind === "board" ? "client-board.js" : "client.js"), "utf8").replace(/<\/(?=script)/gi, "<\\/")}</script>
 </body>
 </html>
 `;

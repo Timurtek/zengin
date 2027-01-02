@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build, DataError, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
+import { build, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
 import { parseDay, parseNumber } from "../src/cells.js";
 import { add } from "../src/sum.js";
 
@@ -155,4 +155,13 @@ it("tells what moved a level from the level itself", () => {
   for (const level of ["mrr", "subscribers", "balance", "new_balance", "open_tickets", "Inventory"]) expect(role(level), level).toBe("snapshot");
   for (const moved of ["new_mrr", "churned_mrr", "Expansion MRR", "lostSubscribers", "new_followers", "stock_added"]) expect(role(moved), moved).toBe("additive");
   expect(role("churn_rate")).toBe("average");
+});
+
+describe("ways to reach a person", () => {
+  const rows = (c: string, f: (i: number) => string) => `date,${c},region,revenue\n` + Array.from({ length: 12 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")},${f(i)},${i % 2 ? "A" : "B"},$${i + 1}.00`).join("\n");
+  it.each([["email", (i: number) => `p${i}@example.com`], ["phone", (i: number) => `+1 (555) 010-${1000 + i}`]])("are not charted on their own: %s", (c, f) => {
+    const t = readTable(rows(c, f));
+    expect(JSON.stringify([proposeViews(t), recommend(t)])).not.toContain(`"${c}"`);
+    expect(proposeViews(t).some((v) => v.by === "region")).toBe(true);
+  });
 });

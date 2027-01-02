@@ -1,11 +1,12 @@
 import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "@zenginui/ui";
 import { formatValue, headline, percent, type Change, type ChartData } from "@zenginui/data";
 
-/** Everything the page shows. Only grouped numbers: the rows themselves stay in the source file. */
-export interface PageData {
+/** One chart. Only grouped numbers: the rows themselves stay in the source file. */
+export interface ChartPage {
   chart: ChartData;
   source: string;
   notes: string[];
+  title?: string;
 }
 
 function Delta({ change }: { change: Change | null }) {
@@ -65,8 +66,8 @@ function Drawing({ d }: { d: ChartData }) {
 
 const day = (iso: string): string => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(iso));
 
-export function Page({ chart: d, source, notes }: PageData) {
-  const title = headline(d);
+export function Page({ chart: d, source, notes, title: given }: ChartPage) {
+  const title = given ?? headline(d);
   const about = [d.title, d.range ? `${day(d.range.from)} to ${day(d.range.to)}` : "", d.change ? "against the same number of days before" : ""].filter(Boolean).join(", ");
   return (
     <article className="zs">
