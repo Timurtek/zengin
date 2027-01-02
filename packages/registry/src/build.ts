@@ -80,13 +80,17 @@ export function buildRegistry(opts: { root: string; version?: string }): Registr
     }
     // Its version comes from the package beside it: here the two are linked, not installed.
     if (/from\s+"@zenginui\/data"/.test(tsx)) dependencies["@zenginui/data"] = `^${(JSON.parse(read(join(opts.root, "packages", "data", "package.json"))) as { version: string }).version}`;
+    // A component may keep parts of itself beside it: the map's outlines and its projection.
+    const parts = readdirSync(join(componentsDir, dir)).filter((f) => /\.tsx?$/.test(f) && f !== `${dir}.tsx`).sort();
+    const source = [tsx, ...parts.map((f) => read(join(componentsDir, dir, f)))].join("\n");
     const registryDependencies = ["foundation"];
-    for (const m of tsx.matchAll(/from\s+"\.\.\/\.\.\/internal\/([\w-]+)\.js"/g)) registryDependencies.push(`lib-${m[1]!}`);
-    for (const m of tsx.matchAll(/from\s+"\.\.\/([\w-]+)\/[\w-]+\.js"/g)) registryDependencies.push(m[1]!);
+    for (const m of source.matchAll(/from\s+"\.\.\/\.\.\/internal\/([\w-]+)\.js"/g)) registryDependencies.push(`lib-${m[1]!}`);
+    for (const m of source.matchAll(/from\s+"\.\.\/([\w-]+)\/[\w-]+\.js"/g)) registryDependencies.push(m[1]!);
 
     const files: RegistryFile[] = [
       { path: `${LAYOUT.componentsDir}/${dir}/${dir}.tsx`, kind: "component", content: rewriteComponent(tsx) },
     ];
+    for (const f of parts) files.push({ path: `${LAYOUT.componentsDir}/${dir}/${f}`, kind: "component", content: rewriteComponent(read(join(componentsDir, dir, f))) });
     const cssPath = join(componentsDir, dir, `${dir}.css`);
     if (existsSync(cssPath)) files.push({ path: `${LAYOUT.componentsDir}/${dir}/${dir}.css`, kind: "style", content: read(cssPath) });
     const storyPath = join(ui, "stories", `${dir}.stories.tsx`);

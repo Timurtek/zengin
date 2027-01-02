@@ -45,6 +45,16 @@ describe("buildRegistry", () => {
     expect(dialog.files.some((f) => f.kind === "story" && f.content.includes('from "@/components/ui"'))).toBe(true);
   });
 
+  it("ships every file a component imports from beside it", () => {
+    for (const item of registry.items.filter((i) => i.type === "component")) {
+      const shipped = item.files.map((f) => f.path.replace(/\.tsx?$/, ""));
+      for (const f of item.files.filter((x) => x.kind === "component")) {
+        for (const m of f.content.matchAll(/from "\.\/([^"]+)"/g)) expect(shipped, `${item.name} imports ./${m[1]}`).toContain(f.path.replace(/[^/]+$/, m[1]!));
+      }
+    }
+    expect(registry.items.find((i) => i.name === "map-chart")!.files.filter((f) => f.kind === "component")).toHaveLength(3);
+  });
+
   it("derives templates from the example apps with their imports pointed at the project", () => {
     const marketing = registry.items.find((i) => i.name === "marketing")!;
     const paths = marketing.files.map((f) => f.path);
