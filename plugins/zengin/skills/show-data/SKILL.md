@@ -59,7 +59,7 @@ Put them in a spec when the user asks for particular ones, or when a column was 
 }
 ```
 
-`npx -y @zenginui/cli show --spec board.json`. Charts: stat, line, area, bar, combo, histogram, donut, scatter, table. Field kinds: date, money, count, number, rate, ratio, category, id, text.
+`npx -y @zenginui/cli show --spec board.json`. Charts: stat, line, area, bar, combo, histogram, donut, scatter, map, table. A map takes `by` with US states or countries, or no `by` when the table has a latitude and a longitude. Field kinds: date, money, count, number, rate, ratio, category, id, text.
 
 ## When it refuses
 

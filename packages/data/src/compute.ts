@@ -1,3 +1,4 @@
+import { areaFor, areaOf, coordinates, placeCode, spotsOf, type Area } from "./places.js";
 import { add, round } from "./sum.js";
 import { defaultAgg, MAX_SERIES, type Agg, type Chart, type Resolved } from "./spec.js";
 import { formatValue } from "./words.js";
@@ -19,6 +20,14 @@ export interface Change {
   before: number;
   /** 0.294 for up 29.4%. Null when before is zero. */
   ratio: number | null;
+}
+
+export interface MapData {
+  area: Area;
+  /** For each label, the code of its state or country. Null when it is neither. */
+  codes: (string | null)[] | null;
+  /** For each label, where it is. */
+  spots: { lat: number; lon: number }[] | null;
 }
 
 export interface ChartData {
@@ -47,6 +56,8 @@ export interface ChartData {
   /** Scatter only: the second measure and the first, for each row. */
   points: [number, number][];
   against: { label: string; format: ValueFormat } | null;
+  /** Maps only. */
+  map: MapData | null;
   rowsUsed: number;
   rowsRead: number;
   range: { from: string; to: string } | null;
@@ -142,7 +153,7 @@ export function compute(v: Resolved, table: Table): ChartData {
     chart: v.chart, title: v.title ?? spoken, measure: spoken, agg: v.agg, by: v.by?.label ?? null, split: v.split?.label ?? null, format: v.format, grain: isTime ? v.grain : null,
     labels: [], dates: null, series: [], stacked: v.stacked, total: value(used),
     change: pair ? changeOf(value(pair.now), value(pair.was)) : null, changes: null, comparedDays: pair?.days ?? null,
-    partial: false, points: [], against: null, rowsUsed: used.length, rowsRead: table.size, range: v.range ? { from: v.range.from, to: v.range.to } : null, notices,
+    partial: false, points: [], against: null, map: null, rowsUsed: used.length, rowsRead: table.size, range: v.range ? { from: v.range.from, to: v.range.to } : null, notices,
   };
 
   if (v.chart === "scatter") {
@@ -150,6 +161,18 @@ export function compute(v: Resolved, table: Table): ChartData {
     out.against = { label: v.against!.label, format: v.against!.format };
     if (!v.title) out.title = `${name} against ${v.against!.label.toLowerCase()}`;
     return out;
+  }
+  if (v.chart === "map" && !v.by) {
+    const at = coordinates(table)!;
+    const found = spotsOf(at, used);
+    const size = new Map(found.map((s) => [s, value(s.rows, used) ?? 0]));
+    const spots = found.sort((a, b) => size.get(b)! - size.get(a)! || before(a.name, b.name) || a.lat - b.lat || a.lon - b.lon);
+    const placed = spots.flatMap((s) => s.rows);
+    const lost = used.length - placed.length;
+    if (lost) notices.push({ code: "no-place", level: "warn", message: `${lost} row${lost > 1 ? "s have" : " has"} no latitude and longitude and ${lost > 1 ? "are" : "is"} left out.` });
+    const values = spots.map((s) => value(s.rows, placed));
+    if (!v.title) out.title = v.measure ? `${spoken} by place` : "Where they are";
+    return { ...out, by: "Place", labels: spots.map((s) => s.name || `${s.lat}, ${s.lon}`), series: [{ name: spoken, values }], total: value(placed), rowsUsed: placed.length, map: { area: areaFor(spots), codes: null, spots: spots.map(({ lat, lon }) => ({ lat, lon })) } };
   }
   if (v.chart === "histogram") return Object.assign(out, spreadOf(v, used, name), v.title ? { title: v.title } : {});
   if (v.chart === "combo") {
@@ -194,6 +217,8 @@ export function compute(v: Resolved, table: Table): ChartData {
   const bars = ordered(v, table, v.by, used, v.limit);
   folded(bars, v.by, notices);
   out.labels = bars.map((g) => g.name);
+  const area = v.chart === "map" ? areaOf(v.by) : null;
+  if (area) out.map = { area, codes: out.labels.map((l) => placeCode(area, l)), spots: null };
   if (v.split) {
     const parts = ordered(v, table, v.split, used, MAX_SERIES);
     folded(parts, v.split, notices);

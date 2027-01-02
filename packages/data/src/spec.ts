@@ -1,7 +1,8 @@
 import { GRAINS, addDays, daysBetween, periods, startOf } from "./time.js";
+import { areaFor, areaOf, coordinates, inStates, placeCode, spotsOf, spread } from "./places.js";
 import type { Field, FieldSpec, Grain, Problem, Table, ValueFormat } from "./types.js";
 
-export const CHARTS = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "table"] as const;
+export const CHARTS = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "map", "table"] as const;
 export type Chart = (typeof CHARTS)[number];
 export const AGGS = ["sum", "average", "ratio", "latest", "min", "max", "rows", "distinct"] as const;
 export type Agg = (typeof AGGS)[number];
@@ -231,6 +232,31 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
   const sums = agg === "sum" || agg === "rows" || (agg === "latest" && measure?.role === "snapshot");
   const needsBy = chart === "line" || chart === "area" || chart === "bar" || chart === "combo" || chart === "donut";
   if (needsBy && !by) say("error", "needs-by", "by", `A ${chart} needs a column to go by.`, '"chart": "stat" shows one number.');
+  if (chart === "map") {
+    const at = by ? null : coordinates(table);
+    const area = by ? areaOf(by) : null;
+    if (by && !area) say("error", "not-places", "by", `"${by.name}" does not hold US states or countries, so there is nowhere to put them on a map.`, '"chart": "bar"');
+    if (by && area) {
+      const seen = new Map<string, string>();
+      for (const v of new Set(rows.map((i) => by.values[i]))) {
+        const code = typeof v === "string" ? placeCode(area, v) : null;
+        if (!code) continue;
+        if (seen.has(code)) { say("error", "one-place-twice", "by", `"${by.name}" writes one place two ways, "${seen.get(code)}" and "${String(v)}", so neither would show its full amount.`, "Write each place one way."); break; }
+        seen.set(code, String(v));
+      }
+    }
+    if (!by && !at) say("error", "needs-places", "by", "A map needs a column of US states or countries, or a latitude and a longitude.", '"by": the column with the places.');
+    if (at) {
+      const spots = spotsOf(at, rows);
+      if (!spots.length) say("error", "needs-places", "by", "No row has a place on the map.");
+      else if (spread(spots) < (areaFor(spots) === "world" ? 8 : 2)) say("error", "too-close", "chart", "These places are all in one area, and on a map of the whole country they would sit on top of each other.", "Show them by a column of names, such as a district, as bars.");
+      if (!sums) say("error", "dots-not-additive", "agg", `The size of a dot is an amount, and ${name} does not add up.`, "Count the rows, or use a measure that adds up.");
+      if (measure && rows.some((i) => Number(measure.values[i]) < 0)) say("error", "negative-part", "measure", `${name} has negative values, and a dot cannot be smaller than nothing.`, '"chart": "bar"');
+      const off = areaFor(spots) === "us-states" ? spots.filter((s) => !inStates(s.lat, s.lon)).length : 0;
+      if (off) say("warn", "off-the-map", "", `${off} place${off > 1 ? "s are" : " is"} outside the fifty states and not on the map; the total counts ${off > 1 ? "them" : "it"}.`);
+    }
+    if (split) say("error", "map-and-split", "split", "A map shows one amount for each place, so it cannot be split as well.", "Leave out split, or use a view for each.");
+  }
   if (chart === "scatter" && (!measure || !against || measure.role === "none" || against.role === "none")) say("error", "needs-two-measures", "against", "A scatter needs two columns of numbers: measure and against.");
   if (chart === "histogram" && (!measure || measure.role === "none" || measure.kind === "ratio")) say("error", "needs-numbers", "measure", "A histogram needs a column with a number on each row, to count how the rows spread.", "Name a column of numbers.");
   if (chart === "histogram" && (by || split)) say("error", "histogram-groups", by ? "by" : "split", "A histogram groups the rows by the size of the number itself.", "Leave out by and split.");
@@ -259,9 +285,10 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
 
   if (problems.some((p) => p.level === "error")) return { view: null, problems };
   const limit = view.limit ?? (chart === "donut" ? MAX_SERIES : chart === "table" ? 50 : 10);
+  // Every place has room on a map: none becomes "Other".
   return {
     problems,
-    view: { chart, measure, against, agg, by, split, grain, limit, stacked: isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
+    view: { chart, measure, against, agg, by, split, grain, limit: chart === "map" ? 100_000 : limit, stacked: isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
   };
 }
 

@@ -1,4 +1,4 @@
-import { buildBoard, crowdingRest, DataError, formatValue, fromQuery, isBoardParam, percent, readTable, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardSpec, type BoardState, type Change, type ChartData, type Table as DataTable } from "@zenginui/data";
+import { buildBoard, crowdingRest, DataError, formatValue, fromQuery, isBoardParam, mapData, percent, readTable, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardSpec, type BoardState, type Change, type ChartData, type Table as DataTable } from "@zenginui/data";
 import { forwardRef, memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { REMEASURE, SERIES_TONES, type ChartSeriesTone, type ChartTone } from "../../internal/chart.js";
@@ -10,6 +10,7 @@ import { Button } from "../button/button.js";
 import { Checkbox } from "../checkbox/checkbox.js";
 import { DonutChart } from "../donut-chart/donut-chart.js";
 import { EmptyState } from "../empty-state/empty-state.js";
+import { MapChart } from "../map-chart/map-chart.js";
 import { LineChart } from "../line-chart/line-chart.js";
 import { Menu } from "../menu/menu.js";
 import { Popover } from "../popover/popover.js";
@@ -216,6 +217,7 @@ function Drawing({ part: p, good, printing, order, cursor, onCursor, onPick }: {
   if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...time} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} label={d.measure} {...pick} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, tone: tone[name]!, ...(isFolded(name) ? { selectable: false } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={320} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
+  if (d.map) return <MapChart aria-label={d.title} area={d.map.area} format={d.format} label={d.measure} {...pick} {...mapData(d)} />;
   const rest = d.grain ? null : crowdingRest(d);
   if (d.chart === "bar" && !d.grain && d.series.length === 1) return <><BarList aria-label={d.title} format={d.format} beforeLabel="The period before" higherIsBetter={good} {...pick} items={(rest ? d.labels.slice(0, -1) : d.labels).map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(isFolded(name) ? { selectable: false } : {}), ...(d.changes?.[i] ? { now: d.changes[i]!.now, before: d.changes[i]!.before } : {}) }))} />{rest && <p className="z-board__hint">{rest}</p>}</>;
   return <BarChart {...common} labels={labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} joined={d.chart === "histogram"} />;

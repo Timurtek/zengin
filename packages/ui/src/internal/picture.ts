@@ -47,8 +47,8 @@ export function takePicture(root: HTMLElement, caption = "", pad = 24): Picture 
   }
   svg.append(shape("rect", { width, height, fill: ground || "#fff" }));
 
-  const say = (text: string, x: number, y: number, css: CSSStyleDeclaration, fill: string, length: number, halo = false): void =>
-    void words.push({ text, x, y, font: css.fontFamily, size: parseFloat(css.fontSize), weight: css.fontWeight, spacing: parseFloat(css.letterSpacing) || 0, width: length, fill: plain(fill), halo: halo ? plain(css.stroke) : "none", haloWidth: halo ? parseFloat(css.strokeWidth) || 0 : 0 });
+  const say = (text: string, x: number, y: number, css: CSSStyleDeclaration, fill: string, length: number, halo = false, scale = 1): void =>
+    void words.push({ text, x, y, font: css.fontFamily, size: parseFloat(css.fontSize) * scale, weight: css.fontWeight, spacing: (parseFloat(css.letterSpacing) || 0) * scale, width: length, fill: plain(fill), halo: halo ? plain(css.stroke) : "none", haloWidth: halo ? (parseFloat(css.strokeWidth) || 0) * scale : 0 });
 
   const drawing = (source: SVGSVGElement): void => {
     const box = source.getBoundingClientRect();
@@ -73,7 +73,7 @@ export function takePicture(root: HTMLElement, caption = "", pad = 24): Picture 
         const m = el.getScreenCTM();
         if (!m) return;
         const at = new DOMPoint(el.getStartPositionOfChar(0).x, el.getStartPositionOfChar(0).y).matrixTransform(m);
-        say(el.textContent, at.x + dx, at.y + dy, css, css.fill, el.getComputedTextLength() * m.a, css.stroke !== "none");
+        say(el.textContent, at.x + dx, at.y + dy, css, css.fill, el.getComputedTextLength() * m.a, css.stroke !== "none", m.a);
       }
     });
     copy.querySelectorAll("[data-gone], text").forEach((el) => el.remove());

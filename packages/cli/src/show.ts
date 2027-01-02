@@ -1,4 +1,4 @@
-import { build, buildBoard, DataError, formatValue, proposeViews, readTable, recommend, startState, validate, type BoardData, type BoardSpec, type ChartData, type Field, type FieldSpec, type Notice, type Problem, type Table, type ViewSpec } from "@zenginui/data";
+import { build, buildBoard, coordinates, DataError, formatValue, proposeViews, readTable, recommend, startState, validate, type BoardData, type BoardSpec, type ChartData, type Field, type FieldSpec, type Notice, type Problem, type Table, type ViewSpec } from "@zenginui/data";
 import { LAYOUT } from "@zenginui/registry";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -25,7 +25,7 @@ export interface ShowOptions {
 
 const MARK = '<meta name="generator" content="zengin show">';
 /** Drawn so far. The rules already cover the others, so a spec that names one is judged, then told it has to wait. */
-const DRAWN = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "table"];
+const DRAWN = ["stat", "line", "area", "bar", "combo", "histogram", "donut", "scatter", "map", "table"];
 
 // A file may hold anything, and some of it would move the cursor or recolor the terminal.
 const plain = (s: string): string => s.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, " ");
@@ -124,9 +124,12 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   if (chart!.total !== null) lines.push(`Total: ${formatValue(chart!.total, chart!.format)} from ${count(chart!.rowsUsed, "row")}.`);
   // The numbers themselves, so that nobody has to open the page, or run this again, to quote one.
   const only = chart!.series.length === 1 && !chart!.grain && chart!.chart !== "scatter" ? chart!.series[0]! : null;
+  // Hundreds of dots, or dots that are all alike, have nothing to read out one by one.
+  const alike = chart!.map?.spots && (chart!.labels.length > 100 || new Set(only?.values).size < 2);
   const whole = chart!.agg === "sum" || chart!.agg === "rows" ? chart!.total : null;
-  if (only) for (const [i, l] of chart!.labels.slice(0, 12).entries()) lines.push(`  ${l}: ${formatValue(only.values[i] ?? null, chart!.format)}${whole && only.values[i] ? ` (${((only.values[i]! / whole) * 100).toFixed(1)}%)` : ""}`);
-  if (only && chart!.labels.length > 12) lines.push(`  and ${chart!.labels.length - 12} more, in the page.`);
+  if (alike) lines.push(`  ${count(chart!.labels.length, "place")}, one dot each.`);
+  else if (only) for (const [i, l] of chart!.labels.slice(0, 12).entries()) lines.push(`  ${l}: ${formatValue(only.values[i] ?? null, chart!.format)}${whole && only.values[i] ? ` (${((only.values[i]! / whole) * 100).toFixed(1)}%)` : ""}`);
+  if (only && !alike && chart!.labels.length > 12) lines.push(`  and ${chart!.labels.length - 12} more, in the page.`);
   const days = table.fields.find((f) => f.kind === "date" && f.distinct > 1)?.values.filter((v): v is string => typeof v === "string") ?? [];
   const [from, to] = chart!.range ? [chart!.range.from, chart!.range.to] : [days.reduce((m, d) => (d < m ? d : m), days[0] ?? ""), days.reduce((m, d) => (d > m ? d : m), "")];
   if (from && !opts.where.length) lines.push(`Dates: ${from} to ${to}.`);
@@ -153,6 +156,8 @@ function openingRange(table: Table): string | null {
 function trim(table: Table, spec: BoardSpec): Table {
   const keep = new Set<string | undefined>([table.fields.find((f) => f.kind === "date" && f.distinct > 0)?.name, ...Object.keys(spec.where ?? {})]);
   for (const v of spec.views ?? []) for (const c of [v.measure, v.against, v.by, v.split]) keep.add(c);
+  const at = spec.views?.some((v) => v.chart === "map" && !v.by) ? coordinates(table) : null;
+  for (const f of [at?.lat, at?.lon, at?.name]) keep.add(f?.name);
   for (const f of table.fields) if (keep.has(f.name)) for (const c of [f.currencyField, ...(f.of ?? [])]) keep.add(c);
   return { ...table, lines: [], fields: table.fields.filter((f) => keep.has(f.name)), notices: table.notices.filter((n) => !n.column || keep.has(n.column)) };
 }

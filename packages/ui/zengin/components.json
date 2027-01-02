@@ -2910,6 +2910,73 @@
     ]
   },
   {
+    "name": "MapChart",
+    "since": "0.3.0",
+    "export": {
+      "from": "@zenginui/ui",
+      "name": "MapChart"
+    },
+    "extends": "div",
+    "props": {
+      "area": {
+        "type": "enum",
+        "values": [
+          "us-states",
+          "world"
+        ],
+        "default": "us-states"
+      },
+      "places": {
+        "type": "node"
+      },
+      "spots": {
+        "type": "node"
+      },
+      "label": {
+        "type": "string"
+      },
+      "showTable": {
+        "type": "boolean",
+        "default": false
+      },
+      "format": {
+        "type": "unknown"
+      },
+      "formatValue": {
+        "type": "function"
+      },
+      "aria-label": {
+        "type": "string"
+      },
+      "onSelect": {
+        "type": "function"
+      },
+      "selected": {
+        "type": "unknown"
+      }
+    },
+    "className": {
+      "allow": [
+        "margin",
+        "width",
+        "height",
+        "flex-item",
+        "grid-item",
+        "position",
+        "display",
+        "overflow"
+      ]
+    },
+    "owns": {
+      "font-family": null,
+      "line-height": null,
+      "color": null
+    },
+    "omits": [
+      "children"
+    ]
+  },
+  {
     "name": "ScatterChart",
     "since": "0.3.0",
     "export": {

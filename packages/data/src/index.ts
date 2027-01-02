@@ -6,9 +6,10 @@ import type { Problem, Table } from "./types.js";
 export { buildBoard, fromQuery, isBoardParam, proposeViews, settle, startState, toCsv, toQuery, type BoardData, type BoardFilter, type BoardPart, type BoardState } from "./board.js";
 export { recommend, type Suggestion } from "./choose.js";
 export { compute, type Change, type ChartData, type Series } from "./compute.js";
+export { areaOf, coordinates, placeCode, type Area } from "./places.js";
 export { parseCsv } from "./csv.js";
 export { readTable, type ReadOptions } from "./read.js";
-export { crowdingRest, formatValue, headline, percent } from "./words.js";
+export { crowdingRest, formatValue, headline, mapData, percent } from "./words.js";
 export { AGGS, CHARTS, MAX_SERIES, type Agg, type BoardSpec, type Chart, type ViewSpec } from "./spec.js";
 export { DataError, type Field, type FieldSpec, type Grain, type Kind, type Notice, type Problem, type Role, type Table, type ValueFormat } from "./types.js";
 

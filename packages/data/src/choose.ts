@@ -1,4 +1,5 @@
 import { resolveView, type BoardSpec, type Chart, type ViewSpec } from "./spec.js";
+import { areaOf, coordinates } from "./places.js";
 import { GRAINS, startOf } from "./time.js";
 import type { Field, Table } from "./types.js";
 
@@ -47,7 +48,7 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
   const measure = want.measure !== undefined ? field(want.measure) : want.agg === "rows" ? undefined : (mainMeasure(table) ?? undefined);
   const date = table.fields.find((f) => f.kind === "date" && f.distinct > 1);
   const best = [...table.fields].map((f, i) => ({ f, i, g: groups(f) })).filter((x) => x.g > 0).sort((a, b) => b.g - a.g || a.i - b.i)[0]?.f;
-  const bys: (Field | undefined)[] = want.by !== undefined ? [field(want.by)] : want.split !== undefined ? [date ?? best] : [date, best];
+  const bys: (Field | undefined)[] = want.by !== undefined ? [field(want.by)] : want.split !== undefined ? [date ?? best] : [date, best, table.fields.find((f) => f !== best && areaOf(f) !== null)];
   const found: Suggestion[] = [];
   const put = (chart: Chart, score: number, reasons: string[], by?: Field, more: ViewSpec = {}): void => {
     const view = { ...want, ...(measure ? { measure: measure.name } : {}), ...(by ? { by: by.name } : {}), ...more, chart };
@@ -70,6 +71,8 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
       put("line", 0.88 + given, [`${by.label} has an order of its own`], by);
       put("bar", 0.9 + given, [`Bars compare ${what} at each ${by.label.toLowerCase()}`], by);
     } else {
+      // Past a dozen places the pattern across them says more than a list that ends in "Other".
+      if (!want.split && areaOf(by)) put("map", (by.distinct > 12 ? 0.7 : 0.45) + given, [`${by.label} holds places, and a map shows where there is more`], by);
       put("bar", 0.9 * (groups(by) || 0.5) + given, [`${by.label} is a set of names, and bars compare them from largest to smallest`, ...(by.distinct > 10 ? [`The smallest of its ${by.distinct} values become "Other"`] : [])], by);
       if (by.distinct <= 5 && !want.split) put("donut", 0.5, ["Few parts of one whole; bars compare them more exactly"], by);
     }
@@ -78,6 +81,7 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
   const numbers = table.fields.filter((f) => f.role !== "none" && f.distinct > 4);
   const other = want.against !== undefined ? field(want.against) : numbers.find((f) => f !== measure);
   if (measure && other && want.by === undefined && table.size >= 8) put("scatter", want.against !== undefined ? 0.99 : 0.35, [`Each row has both ${what} and ${other.label.toLowerCase()}`], undefined, { against: other.name });
+  if (want.by === undefined && want.split === undefined && coordinates(table)) put("map", 0.42, ["Each row has a latitude and a longitude"]);
   if (measure && want.by === undefined && want.split === undefined && want.agg === undefined && table.size >= 20 && measure.distinct > 8) put("histogram", 0.25, [`Shows whether ${what} is mostly small, mostly large or even`]);
   if (want.by === undefined) put("stat", date || best ? 0.4 : 0.9, [date || best ? "One number, when the total is the point" : "There is nothing to break the number down by"]);
   return found.sort((a, b) => b.score - a.score);

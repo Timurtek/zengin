@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "../src/index.js";
+import { BarChart, BarList, DonutChart, LineChart, MapChart, ScatterChart } from "../src/index.js";
+import { depths } from "../src/components/map-chart/map-chart.js";
+import { onUsSheet, onWorldSheet } from "../src/components/map-chart/project.js";
 import { followed, pile } from "../src/internal/chart.js";
 
 describe("stacked areas", () => {
@@ -101,4 +103,53 @@ it("filters by a part of a donut, but not by what was folded together", () => {
   expect(screen.queryByRole("button", { name: /Other/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Web/, pressed: true }));
   expect(pick).toHaveBeenCalledWith(null);
+});
+
+describe("MapChart", () => {
+  const places = [{ place: "TX", value: 400 }, { place: "California", value: 100 }, { place: "NV", value: null }, { place: "Narnia", value: 7 }];
+  const at = (c: HTMLElement, code: string) => c.querySelector<SVGPathElement>(`[data-code="${code}"]`)!;
+  it("shades by value, leaves what is missing unshaded, and names what it cannot place", () => {
+    const { container } = render(<MapChart aria-label="Sales by state" label="Sales" places={places} />);
+    expect(container.querySelectorAll(".z-map__land path")).toHaveLength(51);
+    // From zero, by the root: a quarter of the amount is half the way.
+    expect([at(container, "TX"), at(container, "CA")].map((p) => p.getAttribute("fill-opacity"))).toEqual(["1", "0.6"]);
+    expect(at(container, "NV")).not.toHaveAttribute("data-step");
+    expect(container.querySelector(".z-map__lost")).toHaveTextContent("Not on this map: Narnia (7)");
+  });
+  it("gives nearly equal places nearly the same color, and starts high values near the lowest", () => {
+    const d = depths([201, 205, 416]);
+    expect(Math.abs(d.of(201) - d.of(205))).toBeLessThan(0.02);
+    expect([depths([0.88, 0.95]).from, depths([5, 95]).from]).toEqual([0.88, 0]);
+  });
+  it("filters by a click or Enter, and clears by the same", () => {
+    const pick = vi.fn();
+    const draw = (selected: string | null) => <MapChart aria-label="x" label="Sales" places={places.map((p) => ({ ...p, name: p.place }))} onSelect={pick} selected={selected} />;
+    const { container, rerender } = render(draw(null));
+    fireEvent.click(at(container, "CA"));
+    expect(pick).toHaveBeenLastCalledWith("California");
+    const slider = screen.getByRole("slider");
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(slider).toHaveAttribute("aria-valuetext", "TX: Sales 400");
+    fireEvent.keyDown(slider, { key: "Enter" });
+    expect(pick).toHaveBeenLastCalledWith("TX");
+    rerender(draw("TX"));
+    fireEvent.click(at(container, "TX"));
+    expect(pick).toHaveBeenLastCalledWith(null);
+  });
+  // Worked out with d3-geo's Albers USA and Natural Earth projections, which drew the outlines.
+  it.each([
+    ["Austin", 30.27, -97.74, [464, 497.4], [231.2, 180.3]],
+    ["Seattle", 47.61, -122.33, [97.7, 46.2], [189.6, 125.4]],
+    ["Anchorage", 61.22, -149.9, [112.3, 544.3], [154.1, 84.6]],
+    ["Honolulu", 21.31, -157.86, [266.9, 549.1], [64, 208.9]],
+    ["Sydney", -33.87, 151.2, null, [879.2, 384.4]],
+  ])("puts %s where the outlines have it", (_, lat, lon, us, world) => {
+    const round = (p: [number, number] | null) => p && p.map((n) => Math.round(n * 10) / 10);
+    expect([round(onUsSheet(lat, lon)), round(onWorldSheet(lat, lon))]).toEqual([us, world]);
+  });
+  it("draws a dot for each place on the sheet, and counts the rest", () => {
+    const { container } = render(<MapChart aria-label="x" label="Stores" spots={[{ lat: 30.27, lon: -97.74, name: "Austin" }, { lat: 18.4, lon: -66.1, name: "San Juan" }]} />);
+    expect(container.querySelectorAll(".z-map__spot")).toHaveLength(1);
+    expect(container.querySelector(".z-map__lost")).toHaveTextContent("Not on this map: 1 place");
+  });
 });

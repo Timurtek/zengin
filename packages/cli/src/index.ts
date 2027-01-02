@@ -105,7 +105,7 @@ Show options:
   --by <column>         what to go by: a date, or a column of names
   --against <column>    a second measure: the other axis of a scatter, the line of a combo
   --split <column>      one line or bar for each value of this column, five at most
-  --chart <name>        stat | line | area | bar | combo | histogram | donut | scatter | table (default: the one that fits)
+  --chart <name>        stat | line | area | bar | combo | histogram | donut | scatter | map | table (default: the one that fits)
   --agg <how>           sum | average | latest | min | max | rows | distinct (default: what the column allows)
   --grain <period>      day | week | month | quarter | year
   --stacked             with --split: one bar or area, in parts

@@ -2,6 +2,7 @@ import { groups, headlineOf, isContact, isGuess } from "./choose.js";
 import type { ChartData } from "./compute.js";
 import { build } from "./index.js";
 import { defaultAgg, type BoardSpec, type ViewSpec } from "./spec.js";
+import { areaOf, coordinates } from "./places.js";
 import { addDays, daysBetween } from "./time.js";
 import type { Field, Problem, Table, ValueFormat } from "./types.js";
 import { percent } from "./words.js";
@@ -105,11 +106,19 @@ export function proposeViews(table: Table): ViewSpec[] {
   const splits = table.fields.filter((f) => isName(f) && !isContact(f) && !currencies.has(f.name) && !f.order && filled(f) && f.distinct > 1);
   for (const f of splits.filter((x) => x.distinct <= 50).sort((a, b) => groups(b) - groups(a))) if (names.length < 2 && !names.some((n) => sameSplit(n, f))) names.push(f);
   if (!names.length) names.push(...splits.filter((f) => f.distinct <= 200).sort((a, b) => a.distinct - b.distinct).slice(0, 1));
+  // States and countries go on a map, and the lists beside it show something else where there is something else.
+  const where = splits.find((f) => f.distinct >= 8 && areaOf(f) !== null);
+  if (where && names.includes(where) && splits.length > 2) {
+    names.splice(names.indexOf(where), 1);
+    const next = splits.filter((f) => f !== where && f.distinct <= 50 && !names.some((n) => sameSplit(n, f))).sort((a, b) => groups(b) - groups(a))[0];
+    if (next) names.push(next);
+  }
   const adds = !unsure && (!sums[0] ? !level : true);
   return [
     ...(tiles.length ? tiles : [{}]).map((v): ViewSpec => ({ chart: "stat", ...v })),
     ...(period ? [{ chart: adds ? "area" : "line", ...first, by: period.name } as ViewSpec] : []),
     ...names.map((f, i): ViewSpec => ({ chart: i ? "table" : "bar", ...first, by: f.name })),
+    ...(where ? [{ chart: "map", ...first, by: where.name } as ViewSpec] : adds && coordinates(table) ? [{ chart: "map", ...first } as ViewSpec] : []),
   ];
 }
 
@@ -176,7 +185,7 @@ export function buildBoard(spec: BoardSpec, table: Table, wanted: BoardState = s
       const adds = ["sum", "rows"].includes(tile.agg ?? defaultAgg(field(tile.measure) ?? null));
       view = { ...base, measure: tile.measure!, ...(tile.agg ? { agg: tile.agg } : {}), chart: adds ? (given.chart ?? "area") : "line" };
     }
-    const filter = isName(field(view.by)) && !view.split && ["bar", "donut", "table"].includes(view.chart ?? "") ? view.by! : null;
+    const filter = isName(field(view.by)) && !view.split && ["bar", "donut", "map", "table"].includes(view.chart ?? "") ? view.by! : null;
     const made = run(view, filter);
     const [what, by] = [field(view.measure)?.label ?? "Rows", field(view.by)?.label.toLowerCase()];
     return { view, title: made.chart?.title ?? view.title ?? (by ? `${what} by ${by}` : what), ...made, filter, picked: filter ? (state.where[filter] ?? []) : [], main, ...(made.chart?.chart === "table" && filter ? beside(view, made.chart, filter) : { columns: [], trends: [] }) };

@@ -1,5 +1,5 @@
-import { BarChart, BarList, DonutChart, LineChart, ScatterChart } from "@zenginui/ui";
-import { crowdingRest, formatValue, headline, percent, type Change, type ChartData } from "@zenginui/data";
+import { BarChart, BarList, DonutChart, LineChart, MapChart, ScatterChart } from "@zenginui/ui";
+import { crowdingRest, formatValue, headline, mapData, percent, type Change, type ChartData } from "@zenginui/data";
 
 /** One chart. Only grouped numbers: the rows themselves stay in the source file. */
 export interface ChartPage {
@@ -58,6 +58,7 @@ function Drawing({ d }: { d: ChartData }) {
   if (d.chart === "histogram") return <BarChart {...common} labels={d.labels} joined />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} size={240} label={d.measure} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, ...(/^Other \(\d+\)$/.test(name) ? { tone: "neutral" as const } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={380} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
+  if (d.map) return <MapChart aria-label={d.title} area={d.map.area} format={d.format} label={d.measure} {...mapData(d)} />;
   const rest = crowdingRest(d);
   if (rest) return <><Drawing d={{ ...d, labels: d.labels.slice(0, -1) }} /><p className="zs-rest">{rest}</p></>;
   if (d.chart === "bar") return <BarList aria-label={d.title} format={d.format} beforeLabel={`The period before. Bars and marks cover the ${d.comparedDays} days both periods have; the amounts cover every day.`} items={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(d.changes?.[i] ? { now: d.changes[i].now, before: d.changes[i].before } : {}) }))} />;
@@ -79,7 +80,7 @@ export function Page({ chart: d, source, notes, title: given }: ChartPage) {
       </header>
       {d.total !== null && d.chart !== "scatter" && (
         <p className="zs-total">
-          <strong>{formatValue(d.total, d.format)}{d.chart === "histogram" ? " rows" : ""}</strong>
+          <strong>{formatValue(d.total, d.format)}{d.chart === "histogram" || (d.map?.spots && d.agg === "rows") ? " rows" : ""}</strong>
           {d.change && <Delta change={d.change} />}
         </p>
       )}

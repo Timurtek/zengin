@@ -137,7 +137,7 @@ The page is one HTML file that works offline, in the project's own brand when `s
 
 Fixed rules do the work, with no model involved. Ratios are divided after adding up, never averaged; missing days are gaps, not zeros; a totals row is not counted twice. A chart that would mislead is refused with exit code 1, the reason and the fix: adding up prices or ids, two currencies on one axis, bars that do not start at zero. See [@zenginui/data](../data) for the rules and the spec format.
 
-Charts: `stat`, `line`, `area`, `bar`, `combo`, `histogram`, `donut`, `scatter` and `table`. A log scale is judged but not drawn yet.
+Charts: `stat`, `line`, `area`, `bar`, `combo`, `histogram`, `donut`, `scatter`, `map` and `table`. A log scale is judged but not drawn yet.
 
 ## mock
 

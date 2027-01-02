@@ -1,3 +1,4 @@
+import { areaOf } from "./places.js";
 import { dayInZone, decimalEvidence, isCurrency, isMissing, isoDay, isSheetError, monthIndex, parseDay, parseNumber, slashed, weekdayIndex, type Day, type Decimal, type Num } from "./cells.js";
 import { fromRows, parseCsv, type Raw } from "./csv.js";
 import { add, round } from "./sum.js";
@@ -126,6 +127,8 @@ export function readTable(input: string | readonly Record<string, unknown>[], op
 
   const notices = raw.notices;
   const fields = raw.columns.map((name, c) => inferField(name, raw.rows.map((r) => r[c]!), raw, usual, specs.get(name) ?? {}, notices));
+  // "STRSTATE" is one word nobody says aloud.
+  for (const f of fields) if (!specs.get(f.name)?.label && /^\w{1,6}state$/i.test(f.name) && !/[a-z][A-Z]|_/.test(f.name) && areaOf(f) === "us-states") f.label = "State";
   linkCurrencies(fields, notices);
   for (const [name, spec] of specs) if (spec.kind === "ratio") declareRatio(name, spec, fields, raw.rows.length);
   findRatios(fields, notices);

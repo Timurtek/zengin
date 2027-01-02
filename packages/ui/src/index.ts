@@ -28,6 +28,7 @@ export { Board, type BoardProps, type BoardStatus } from "./components/board/boa
 export { BarList, type BarListProps, type BarListItem } from "./components/bar-list/bar-list.js";
 export { DonutChart, type DonutChartProps, type DonutChartPart } from "./components/donut-chart/donut-chart.js";
 export { ScatterChart, type ScatterChartProps, type ScatterChartPoint } from "./components/scatter-chart/scatter-chart.js";
+export { MapChart, type MapChartProps, type MapChartPlace, type MapChartSpot } from "./components/map-chart/map-chart.js";
 export { LineChart, type LineChartProps, type LineChartCurve, type LineChartNote } from "./components/line-chart/line-chart.js";
 export { BarChart, type BarChartProps } from "./components/bar-chart/bar-chart.js";
 export { Sparkline, type SparklineProps } from "./components/sparkline/sparkline.js";

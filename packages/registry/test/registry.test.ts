@@ -15,7 +15,7 @@ describe("buildRegistry", () => {
   it("has every Zengin UI component, the shared items, and the three templates", () => {
     const by = (t: string) => registry.items.filter((i) => i.type === t).map((i) => i.name);
     expect(by("component")).toEqual([
-      "avatar", "badge", "bar-chart", "bar-list", "board", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "donut-chart", "empty-state", "kanban", "kbd", "line-chart", "loader",
+      "avatar", "badge", "bar-chart", "bar-list", "board", "button", "card", "checkbox", "code-block", "combobox", "conversation", "data-table", "dialog", "donut-chart", "empty-state", "kanban", "kbd", "line-chart", "loader", "map-chart",
       "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "scatter-chart", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
       "stat-tile", "suggestions", "switch", "table", "tabs", "text-area", "text-field", "toast", "tool-call", "tooltip",
     ]);

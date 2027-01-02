@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { build, crowdingRest, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
+import { areaOf, build, crowdingRest, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
 import { parseDay, parseNumber } from "../src/cells.js";
 import { add } from "../src/sum.js";
 
@@ -217,5 +217,44 @@ describe("ways to reach a person", () => {
     const t = readTable(rows(c, f));
     expect(JSON.stringify([proposeViews(t), recommend(t)])).not.toContain(`"${c}"`);
     expect(proposeViews(t).some((v) => v.by === "region")).toBe(true);
+  });
+});
+
+describe("maps", () => {
+  const table = (head: string, rows: string[]) => readTable([head, ...rows].join("\n"));
+  const problem = (t: ReturnType<typeof readTable>, view: NonNullable<BoardSpec["views"]>[number]) => build({ views: [view] }, t).problems.map((p) => p.code);
+  const states = ["TX", "CA", "NY", "FL", "WA", "OR", "NV", "AZ", "UT", "CO", "NM", "OK", "KS", "NE"];
+  const byState = table("Ship State,Revenue", states.flatMap((s, i) => [`${s},${i + 1}`, `${s},10`]));
+
+  it("knows states and countries by name, and by code only under a heading that says which", () => {
+    const area = (head: string, cells: string[]) => areaOf(table(`${head},n`, cells.map((c, i) => `${c},${i}`)).fields[0]!);
+    expect(area("x", ["Texas", "Ohio", "New York"])).toBe("us-states");
+    expect(area("ship_country", ["USA", "UK", "Germany", "Côte d'Ivoire", "South Korea"])).toBe("world");
+    expect(area("State", ["CA", "DE", "IN"])).toBe("us-states");
+    expect(area("Country", ["CA", "DE", "IN"])).toBe("world");
+    expect(area("grade", ["CA", "DE", "IN"])).toBeNull();
+    expect(area("Region", ["North", "South", "East"])).toBeNull();
+  });
+  it("shows every state with its whole amount and folds none", () => {
+    const c = build({ views: [{ chart: "map", measure: "Revenue", by: "Ship State" }] }, byState).charts[0]!;
+    expect(c.labels).toHaveLength(14);
+    expect([c.labels[0], c.series[0]!.values[0], c.total]).toEqual(["NE", 24, 245]);
+    expect(c.map).toMatchObject({ area: "us-states", spots: null });
+    expect(recommend(byState)[0]!.view.chart).toBe("map");
+    expect(proposeViews(byState).some((v) => v.chart === "map")).toBe(true);
+  });
+  it("adds up the rows of one place, and leaves out a row without one", () => {
+    const t = table("city,latitude,longitude,orders", ["Austin,30.27,-97.74,5", "Austin,30.27,-97.74,7", "Seattle,47.61,-122.33,4", "Miami,25.76,-80.19,2", "Nowhere,0,0,9", "Unknown,,,3"]);
+    const c = build({ views: [{ chart: "map", measure: "orders" }] }, t).charts[0]!;
+    expect([c.labels, c.series[0]!.values, c.total, c.rowsUsed]).toEqual([["Austin", "Seattle", "Miami"], [12, 4, 2], 18, 4]);
+    expect(c.notices.map((n) => n.code)).toContain("no-place");
+  });
+  it("refuses a map that would mislead", () => {
+    const near = table("latitude,longitude", ["40.71,-74.00", "40.72,-73.99", "40.80,-73.95"]);
+    expect(problem(near, { chart: "map" })).toContain("too-close");
+    expect(problem(table("State,n", ["TX,1", "Texas,2", "Ohio,3"]), { chart: "map", by: "State" })).toContain("one-place-twice");
+    expect(problem(table("Region,n", ["North,1", "South,2"]), { chart: "map", by: "Region" })).toContain("not-places");
+    expect(problem(byState, { chart: "map" })).toContain("needs-places");
+    expect(problem(table("lat,lon,price", ["30,-97,5", "47,-122,6", "40,-75,9"]), { chart: "map", measure: "price" })).toContain("dots-not-additive");
   });
 });

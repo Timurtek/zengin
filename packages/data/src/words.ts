@@ -26,6 +26,14 @@ export function headline(d: ChartData): string | null {
  * What to say instead of a bar for "Other" when it is longer than every named one: drawn, it would set the scale
  * and flatten the names people came to compare. Null when its bar does no harm.
  */
+/** What a map chart is given: a value for each place, or a dot for each. Dots that all count one are all the same. */
+export function mapData(d: ChartData): { places: { place: string; name: string; value: number | null }[] } | { spots: { lat: number; lon: number; name: string; value?: number }[] } {
+  const values = d.series[0]?.values ?? [];
+  const same = new Set(values).size < 2;
+  if (d.map?.spots) return { spots: d.map.spots.map((s, i) => ({ ...s, name: d.labels[i]!, ...(same ? {} : { value: values[i] ?? 0 }) })) };
+  return { places: d.labels.map((name, i) => ({ place: d.map?.codes?.[i] ?? name, name, value: values[i] ?? null })) };
+}
+
 export function crowdingRest(d: ChartData): string | null {
   const last = d.labels.length - 1;
   const n = /^Other \((\d+)\)$/.exec(d.labels[last] ?? "")?.[1];
