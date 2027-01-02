@@ -37,6 +37,7 @@ Usage:
   zengin fonts [name]                 list the registry's font pairings, or set this project's three font tokens to one
   zengin icons [set]                  list the registry's icon sets, or draw this project's icon vocabulary from one (react-icons)
   zengin brand --name <name>          a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
+  zengin brand --charts               add chart colors to the brand file you have, worked out from its primary
   zengin tokens                       zengin/tokens*.json to src/styles/generated/tokens.css
   zengin mock <presets...>            typed, seeded mock data modules into src/mock (users, customers, invoices, ...)
   zengin show <table.csv>             one chart from a CSV or JSON table, or a whole board with --board, as a page that opens anywhere
@@ -109,6 +110,7 @@ Show options:
   --agg <how>           sum | average | latest | min | max | rows | distinct (default: what the column allows)
   --grain <period>      day | week | month | quarter | year
   --stacked             with --split: one bar or area, in parts
+  --share               with --split: each part as a share of 100%
   --limit <n>           names shown before the rest become Other (default: 10)
   --range <range>       last-30-days, or any number of days
   --compare             against the same number of days before; needs --range
@@ -254,6 +256,7 @@ export function parseArgs(argv: string[], cwd: string): Parsed {
     else if (a === "--brand") scaffold.brandCss = value();
     else if (a.startsWith("--brand=")) scaffold.brandCss = a.slice(8);
     else if (a === "--no-brand") scaffold.noBrand = true;
+    else if (a === "--charts") scaffold.charts = true;
     else if (a === "--themes") scaffold.themes = value();
     else if (a.startsWith("--themes=")) scaffold.themes = a.slice(9);
     else if (a === "--collection") scaffold.collection = value();
@@ -335,6 +338,7 @@ function showOption(show: ShowOptions, arg: string, next: () => string): boolean
     view[name.slice(2)] = name === "--agg" && given === "count" ? "rows" : given;
   } else if (name === "--limit") view["limit"] = asInt(value(), "--limit");
   else if (name === "--stacked") view["stacked"] = true;
+  else if (name === "--share") view["share"] = true;
   else if (name === "--range") show.range = value();
   else if (name === "--compare") show.compare = true;
   else if (name === "--as-of") show.asOf = value();

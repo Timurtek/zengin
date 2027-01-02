@@ -1587,6 +1587,10 @@
         "type": "boolean",
         "default": false
       },
+      "share": {
+        "type": "boolean",
+        "default": false
+      },
       "cursor": {
         "type": "string"
       },
@@ -1655,6 +1659,10 @@
         "default": true
       },
       "stacked": {
+        "type": "boolean",
+        "default": false
+      },
+      "share": {
         "type": "boolean",
         "default": false
       },

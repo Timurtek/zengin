@@ -96,8 +96,10 @@ export function plotProps(opts: {
   active: number | null;
   setActive: (i: number | null) => void;
   format: (n: number) => string;
+  /** The same series as shares of the whole, read after each amount. */
+  parts?: Series[] | null;
 }): HTMLAttributes<HTMLDivElement> {
-  const { label, series, labels, count, active, setActive, format } = opts;
+  const { label, series, labels, count, active, setActive, format, parts } = opts;
   if (count === 0) return {};
   const at = active ?? count - 1;
   const point = labels?.[at] ?? `Point ${at + 1}`;
@@ -109,7 +111,7 @@ export function plotProps(opts: {
     "aria-valuemin": 1,
     "aria-valuemax": count,
     "aria-valuenow": at + 1,
-    "aria-valuetext": `${point}: ${series.map((s) => `${s.name} ${formatOrMissing(s.values[at], format)}`).join(", ")}`,
+    "aria-valuetext": `${point}: ${series.map((s, k) => `${s.name} ${withShare(formatOrMissing(s.values[at], format), parts?.[k]?.values[at])}`).join(", ")}`,
     onFocus: () => setActive(at),
     onBlur: () => setActive(null),
     onKeyDown: (e: KeyboardEvent) => {
@@ -228,15 +230,17 @@ export function axisWidth(labels: string[]): number {
 
 /** Where the readout sits: beside the cursor, on the other side when it would not fit, never off the chart. */
 export const READOUT_WIDTH = 216;
-export function readoutLeft(x: number, width: number): number {
+/** With an amount and its share on each row. */
+export const READOUT_WIDE = 272;
+export function readoutLeft(x: number, width: number, size = READOUT_WIDTH): number {
   const right = x + 14;
-  return right + READOUT_WIDTH <= width ? right : Math.max(0, Math.min(x - 14 - READOUT_WIDTH, width - READOUT_WIDTH));
+  return right + size <= width ? right : Math.max(0, Math.min(x - 14 - size, width - size));
 }
 
 /** On a narrow chart no side has room, so the readout would hide the point it describes. It goes above instead. */
-export function readoutAbove(x: number, width: number): boolean {
-  const left = readoutLeft(x, width);
-  return left < x + 8 && left + READOUT_WIDTH > x - 8;
+export function readoutAbove(x: number, width: number, size = READOUT_WIDTH): boolean {
+  const left = readoutLeft(x, width, size);
+  return left < x + 8 && left + size > x - 8;
 }
 
 const DAY = 86_400_000;
@@ -422,6 +426,23 @@ export function pile(series: Series[], count: number): Series[] {
   const known = sum.map((_, i) => parts.some((s) => isValue(s.values[i])));
   return series.map((s) => (s.compare ? s : { ...s, values: sum.map((_, i) => (known[i] ? (sum[i]! += isValue(s.values[i]) ? s.values[i]! : 0) : null)) }));
 }
+
+/** Each series as its part of the whole at every point. Nothing to divide, or a negative part, leaves a gap. */
+export function shares(series: Series[], count: number): Series[] {
+  const parts = series.filter((s) => !s.compare && !s.line);
+  const whole = Array.from({ length: count }, (_, i) => {
+    const at = parts.map((s) => s.values[i]).filter(isValue);
+    return at.some((v) => v < 0) ? 0 : at.reduce((a, b) => a + b, 0);
+  });
+  return parts.map((s) => ({ ...s, values: whole.map((w, i) => (w > 0 ? (s.values[i] ?? 0) / w : null)) }));
+}
+
+/** A whole, in quarters. */
+export const WHOLE = { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1] };
+export const asPercent = formats("percent");
+
+/** "$1,200 · 35.2%", or the amount alone where there is no share to give. */
+export const withShare = (value: string, part: number | null | undefined): string => (isValue(part) ? `${value} · ${asPercent.full(part)}` : value);
 
 /** The space between two lines over the same points. */
 export function bandPath(top: [number, number][], bottom: [number, number][], smooth: boolean): string {

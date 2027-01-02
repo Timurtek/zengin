@@ -1,11 +1,25 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { areaOf, build, crowdingRest, DataError, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
+import { areaOf, build, crowdingRest, DataError, headline, proposeViews, readTable, recommend, validate, type BoardSpec } from "../src/index.js";
 import { parseDay, parseNumber } from "../src/cells.js";
 import { add } from "../src/sum.js";
 
 const sales = readTable(readFileSync("../ui/stories/board/sales.csv", "utf8"), { fields: { revenue: { kind: "money", currency: "USD" }, average: { kind: "ratio", of: ["revenue", "orders"] } } });
 const pct = (n: number | null | undefined): string => ((n ?? NaN) * 100).toFixed(1);
+
+describe("shares of 100%", () => {
+  const mix = readTable("month,source,kwh\n2025-01-01,Coal,80\n2025-01-01,Wind,20\n2025-02-01,Coal,90\n2025-02-01,Wind,60\n2025-03-01,Coal,50\n2025-03-01,Wind,150\n");
+
+  it("keep the amounts, and say which part moved most", () => {
+    const [view] = recommend(mix, { split: "source", share: true });
+    expect(view!.view.chart).toBe("area");
+    const d = build({ views: [view!.view] }, mix).charts[0]!;
+    expect(d.share).toBe(true);
+    expect(d.series.find((s) => s.name === "Wind")!.values).toEqual([20, 60, 150]);
+    expect(d.total).toBe(450);
+    expect(headline(d)).toMatch(/^(Wind grew from 20\.0% to 75\.0%|Coal fell from 80\.0% to 25\.0%) of kwh$/i);
+  });
+});
 
 describe("the approved board", () => {
   // The same figures the board's own test holds, from a separate SQL query.
@@ -63,6 +77,8 @@ describe("refusing", () => {
   const table = readTable("date,region,revenue,rate,profit\n" + Array.from({ length: 24 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")},R${i % 8},${i + 0.5},0.${10 + i},${i - 9}`).join("\n"));
   const codes = (spec: BoardSpec): string[] => validate(spec, table).problems.map((p) => p.code);
   it.each<[string, BoardSpec]>([
+    ["share-needs-split", { views: [{ chart: "bar", measure: "revenue", by: "date", share: true }] }],
+    ["share-chart", { views: [{ chart: "line", measure: "revenue", by: "date", split: "region", share: true }] }],
     ["stack-not-additive", { views: [{ chart: "bar", measure: "rate", by: "date", split: "region", stacked: true }] }],
     ["slice-not-additive", { views: [{ chart: "donut", measure: "rate", by: "region" }] }],
     ["negative-part", { views: [{ chart: "donut", measure: "profit", by: "region" }] }],

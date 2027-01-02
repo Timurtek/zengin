@@ -65,7 +65,7 @@ Every component renders its variant props as `data-*` attributes and the stylesh
 | `TextArea` | `label`, `description`, `error`, `size` sm, md, lg, `resize` none, vertical, both, `rows`, plus every `<textarea>` prop. | hover, focus-visible, disabled, readonly, invalid |
 | `LineChart` | `series` (name, values, tone), `labels`, `height`, `area`, `curve` linear, smooth, `dates` (true spacing in time), `format` (`"percent"`, `{ currency }`), `baseline` auto, zero, `partial`, `notes`, `peak`, `endLabels`, `showGrid`, `showAxis`, `showTable`, `formatValue`, `aria-label`. A series with `compare` is the period measured against. Hover shows every series at the nearest point. | default, hover |
 | `Board` | `title`, `data` (rows, CSV text or a table), `spec`, `status` ready, loading, error, `updatedAt`, `onRetry`, `eyebrow`, `source`, `lowerIsBetter`, `saveInUrl`, `onStateChange`. A live dashboard: see below. | loading, refreshing, error, stale, empty |
-| `BarChart` | `series`, `labels`, `height`, `stacked`, `showGrid`, `showAxis`, `showTable`, `format`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
+| `BarChart` | `series`, `labels`, `height`, `stacked`, `share`, `showGrid`, `showAxis`, `showTable`, `format`, `formatValue`, `aria-label`. Several series draw grouped bars. | default, hover |
 | `Sparkline` | `values`, `tone`, `height`, `area`, `aria-label`. Sets `data-trend` up, down or flat. | |
 | `Markdown` | `text`, `streaming`. The subset models produce: paragraphs, headings, lists, fenced code (as `CodeBlock`), quotes, pipe tables (as `Table`), inline code, bold, italic, links. Never raw HTML. | default, streaming |
 | `CodeBlock` | `code`, `language`, `showCopy`. | default, copied |

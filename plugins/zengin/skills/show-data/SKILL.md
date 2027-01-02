@@ -36,6 +36,7 @@ Request: $ARGUMENTS
 | `--title "Renewables grew from 4% to 39%"` | The heading. Say the finding, with numbers the command printed |
 | `--lower-is-better refunds` | On a board, a fall is good news |
 | `--agg rows` | How many rows: orders, tickets, openings |
+| `--split channel --share` | How the mix changes: each part as a share of 100% |
 | `--split`, `--chart`, `--grain` | One chart, in more detail. `show --help` lists the values |
 | `--json` | Everything it read and computed, and no page |
 

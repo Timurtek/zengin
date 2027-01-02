@@ -1,5 +1,5 @@
 import { forwardRef, useId, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent } from "react";
-import { areaPath, axisLabelIndexes, bandPath, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, followed, formatOrMissing, formats, indexBefore, isValue, lineAt, linePath, pile, plotProps, readoutAbove, readoutLeft, spread, timeTicks, toneSeries, useWidth, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { areaPath, asPercent, axisLabelIndexes, bandPath, axisWidth, ChartTable, dayLabel, dayTime, describeSeries, extent, followed, formatOrMissing, formats, indexBefore, isValue, lineAt, linePath, pile, plotProps, READOUT_WIDE, readoutAbove, readoutLeft, shares, spread, timeTicks, toneSeries, useWidth, WHOLE, withShare, xAt, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 import { place, useGlide } from "../../internal/glide.js";
 import { mergeRefs } from "../../internal/refs.js";
@@ -26,6 +26,8 @@ export interface LineChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "ch
   area?: boolean;
   /** Stack the series as bands, for parts of a total. Values must add up, and none may be negative. */
   stacked?: boolean;
+  /** Stack the series so that every point fills 100%: how the mix changes, whatever the total does. Amounts stay in the panel and the table. */
+  share?: boolean;
   curve?: LineChartCurve;
   /** Where the value axis starts. `auto` is zero under a fill, and close to the data for bare lines. */
   baseline?: "auto" | "zero";
@@ -62,9 +64,11 @@ const ROLL_MAX = 120;
  * Hovering, or the arrow keys, shows every series' value at a point. Colors come from the tone and series tokens.
  */
 export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function LineChart(
-  { series, labels, dates, height = 240, area: filled = false, stacked = false, curve = "smooth", baseline: from = "auto", partial = false, notes, peak = false, endLabels = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, cursor: shared, onCursorChange, className, ...rest },
+  { series: given, labels, dates, height = 240, area: filled = false, stacked: piled = false, share = false, curve = "smooth", baseline: from = "auto", partial = false, notes, peak = false, endLabels = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, cursor: shared, onCursorChange, className, ...rest },
   ref,
 ) {
+  const stacked = piled || share;
+  const series = useMemo(() => (share ? given.filter((s) => !s.compare) : given), [given, share]);
   const [box, width] = useWidth<HTMLDivElement>();
   const id = useId();
   const [hover, setOwn] = useState<number | null>(null);
@@ -83,9 +87,12 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const area = filled || stacked;
   // What is drawn: with `stacked`, each series' top edge. The readout and the table keep the values themselves.
-  const tops = stacked ? pile(series, count) : series;
-  const { min, max, ticks } = extent(tops, false, from === "auto" && !area);
-  const { full, axis } = formats(format, formatValue);
+  const size = share ? READOUT_WIDE : undefined;
+  const parts = share ? shares(series, count) : null;
+  const tops = stacked ? pile(parts ?? series, count) : series;
+  const { min, max, ticks } = share ? WHOLE : extent(tops, false, from === "auto" && !area);
+  const { full, axis: amounts } = formats(format, formatValue);
+  const axis = share ? asPercent.axis : amounts;
   const toned = toneSeries(series);
   const label = rest["aria-label"];
   const tall = tops.map((s, k) => ({ ...s, tone: toned[k]!.tone }));
@@ -133,7 +140,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
   const xTicks = span > 0 && !labels ? timeTicks(times![0]!, times![count - 1]!, Math.floor(inner / 72)).map((t) => ({ x: timeX(t.time), label: t.label })) : labels ? axisLabelIndexes(count, Math.floor(inner / 88)).map((i) => ({ x: x(i), label: labels[i] ?? "" })) : [];
 
   const ends = named ? tall.map((s) => s.values.reduce<number>((n, v, i) => (isValue(v) ? i : n), -1)) : [];
-  const endY = named ? spread(ends.map((i, k) => (i < 0 ? baseline : y(tall[k]!.values[i]! - (stacked && !toned[k]!.compare && isValue(toned[k]!.values[i]) ? toned[k]!.values[i]! / 2 : 0)))), 16, frame.top, height - frame.bottom) : [];
+  const endY = named ? spread(ends.map((i, k) => (i < 0 ? baseline : y(tall[k]!.values[i]! - (stacked && !toned[k]!.compare && isValue((parts ?? toned)[k]!.values[i]) ? (parts ?? toned)[k]!.values[i]! / 2 : 0)))), 16, frame.top, height - frame.bottom) : [];
 
   // Notes sit above the plot, left to right: centered on their point, or starting at it when a neighbor is close.
   // One with no room at all is left out, since a mark without words says nothing.
@@ -191,7 +198,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
 
   const on = active !== null;
   const atX = active === null ? 0 : xs[active]!;
-  useGlide(on ? { cursor: atX, panel: readoutLeft(atX, width) } : null, (now) => {
+  useGlide(on ? { cursor: atX, panel: readoutLeft(atX, width, size) } : null, (now) => {
     place(cursor.current, now.cursor);
     place(spot.current, now.cursor);
     place(panel.current, now.panel);
@@ -228,8 +235,8 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
         const fill = stacked ? undefined : `url(#${id}-${k})`;
         return (
           <g key={s.name} className="z-chart__draw" data-tone={s.tone}>
-            {filled && runs.map((points, r) => points.length > 1 && <path key={r} className="z-chart__area" data-stacked={stacked || undefined} fill={fill} d={under?.runs[r] ? bandPath(points, under.runs[r], smooth) : areaPath(points, baseline, smooth)} />)}
-            {filled && step && <path className="z-chart__area" data-kind="partial" data-stacked={stacked || undefined} fill={fill} d={under?.step ? bandPath(step, under.step, false) : areaPath(step, baseline, false)} />}
+            {filled && runs.map((points, r) => points.length > 1 && <path key={r} className="z-chart__area" data-stacked={stacked || undefined} data-share={share || undefined} fill={fill} d={under?.runs[r] ? bandPath(points, under.runs[r], smooth) : areaPath(points, baseline, smooth)} />)}
+            {filled && step && <path className="z-chart__area" data-kind="partial" data-stacked={stacked || undefined} data-share={share || undefined} fill={fill} d={under?.step ? bandPath(step, under.step, false) : areaPath(step, baseline, false)} />}
             <g className="z-chart__strokes" data-tone={s.tone}>{lineOf(k)}</g>
             {/* A value with a gap on both sides has no line to belong to, so it is drawn as a dot. */}
             {runs.map((points, r) => points.length === 1 && <circle key={`d${r}`} data-tone={s.tone} cx={points[0]![0]} cy={points[0]![1]} r={3} />)}
@@ -238,7 +245,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
         );
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- everything the drawing is made from comes down to these
-    [series, labels, dates, width, height, area, stacked, curve, from, partial, showAxis, endLabels, notes, format, formatValue, id],
+    [series, labels, dates, width, height, area, stacked, share, curve, from, partial, showAxis, endLabels, notes, format, formatValue, id],
   );
   const spotWidth = Math.max(72, (inner / Math.max(1, count - 1)) * 2);
 
@@ -256,7 +263,7 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
         </ul>
       )}
       <div className="z-chart__stage">
-        <div className="z-chart__plot" {...plotProps({ label, series, labels: names, count, active, setActive: setHover, format: full })}>
+        <div className="z-chart__plot" {...plotProps({ label, series, labels: names, count, active, setActive: setHover, format: full, parts })}>
           <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerMove={onPoint} onPointerDown={onPoint} onPointerLeave={() => setHover(null)}>
             <defs>
               {area && !stacked &&
@@ -384,24 +391,24 @@ export const LineChart = forwardRef<HTMLDivElement, LineChartProps>(function Lin
           </svg>
         </div>
         {shown !== null && (
-          <div ref={panel} className="z-chart__readout" data-on={own !== null || undefined} data-above={readoutAbove(xs[shown]!, width) || undefined} aria-hidden="true">
+          <div ref={panel} className="z-chart__readout" data-wide={share || undefined} data-on={own !== null || undefined} data-above={readoutAbove(xs[shown]!, width, size) || undefined} aria-hidden="true">
             {names?.[shown] && (
               <span className="z-chart__readout-label">
                 {names[shown]}
                 {isOpen && <span className="z-chart__readout-tag">so far</span>}
               </span>
             )}
-            {(stacked ? [...toned].reverse() : toned).map((s) => (
+            {(stacked ? [...toned].reverse() : toned).map((s, k) => (
               <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
                 <span className="z-chart__swatch" />
                 <span>{s.name}</span>
-                <strong>{formatOrMissing(s.values[shown], full)}</strong>
+                <strong>{withShare(formatOrMissing(s.values[shown], full), parts?.[toned.length - 1 - k]?.values[shown])}</strong>
               </span>
             ))}
             {stacked && (
               <span className="z-chart__readout-row" data-rule="">
                 <span>Total</span>
-                <strong>{formatOrMissing(tall.filter((s) => !s.compare).pop()?.values[shown], full)}</strong>
+                <strong>{formatOrMissing(pile(series, count).filter((s) => !s.compare).pop()?.values[shown], full)}</strong>
               </span>
             )}
             {/* A period still running is not compared with a whole one. */}

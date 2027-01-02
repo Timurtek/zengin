@@ -45,6 +45,8 @@ export interface ChartData {
   dates: string[] | null;
   series: Series[];
   stacked: boolean;
+  /** Drawn as shares of 100%. The values stay amounts. */
+  share: boolean;
   /** The measure over every row used: what the parts reconcile to. */
   total: number | null;
   change: Change | null;
@@ -151,7 +153,7 @@ export function compute(v: Resolved, table: Table): ChartData {
 
   const out: ChartData = {
     chart: v.chart, title: v.title ?? spoken, measure: spoken, agg: v.agg, by: v.by?.label ?? null, split: v.split?.label ?? null, format: v.format, grain: isTime ? v.grain : null,
-    labels: [], dates: null, series: [], stacked: v.stacked, total: value(used),
+    labels: [], dates: null, series: [], stacked: v.stacked, share: v.share, total: value(used),
     change: pair ? changeOf(value(pair.now), value(pair.was)) : null, changes: null, comparedDays: pair?.days ?? null,
     partial: false, points: [], against: null, map: null, rowsUsed: used.length, rowsRead: table.size, range: v.range ? { from: v.range.from, to: v.range.to } : null, notices,
   };
@@ -188,7 +190,7 @@ export function compute(v: Resolved, table: Table): ChartData {
     if (v.date && used.length) Object.assign(out, trend(v, table));
     return out;
   }
-  if (!v.title) out.title = `${spoken} by ${isTime ? v.grain : v.by.label.toLowerCase()}`;
+  if (!v.title) out.title = `${v.share ? `Share of ${spoken.toLowerCase()}` : spoken} by ${isTime ? v.grain : v.by.label.toLowerCase()}`;
 
   if (isTime) {
     const time = timeline(v, table, used, notices);

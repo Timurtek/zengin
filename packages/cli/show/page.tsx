@@ -52,8 +52,8 @@ function Drawing({ d }: { d: ChartData }) {
   const common = { "aria-label": d.title, format: d.format, height: 320, series: d.series } as const;
   // Days sit at their true distance in time. Longer periods carry a name of their own, "Mar 2026" or "Q1 2026".
   const points = d.grain === "day" && d.dates ? { dates: d.dates } : { labels: d.labels };
-  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...points} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
-  if (d.chart === "bar" && (d.grain || d.series.length > 1)) return <BarChart {...common} labels={d.labels} stacked={d.stacked} />;
+  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...points} area={d.chart === "area"} stacked={d.stacked} share={d.share} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
+  if (d.chart === "bar" && (d.grain || d.series.length > 1)) return <BarChart {...common} labels={d.labels} stacked={d.stacked} share={d.share} />;
   if (d.chart === "combo") return <BarChart {...common} labels={d.labels} />;
   if (d.chart === "histogram") return <BarChart {...common} labels={d.labels} joined />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} size={240} label={d.measure} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, ...(/^Other \(\d+\)$/.test(name) ? { tone: "neutral" as const } : {}) }))} />;

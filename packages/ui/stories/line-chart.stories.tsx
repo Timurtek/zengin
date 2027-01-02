@@ -50,3 +50,8 @@ export const Bare: Story = { args: { showAxis: false, showGrid: false, height: 1
 export const Stacked: Story = {
   args: { stacked: true, labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ name: "Online store", values: [32, 38, 37, 40, 44, 49] }, { name: "Wholesale", values: [22, 26, 26, 27, 27, 28] }, { name: "Subscriptions", values: [14, 18, 21, 23, 25, 39] }], "aria-label": "Revenue by channel, in thousands" },
 };
+
+/** The same parts as shares of 100%: how the mix changes, whatever the total does. */
+export const Share: Story = {
+  args: { share: true, labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ name: "Online store", values: [32, 38, 37, 40, 44, 49] }, { name: "Wholesale", values: [22, 26, 26, 27, 27, 28] }, { name: "Subscriptions", values: [14, 18, 21, 23, 25, 39] }], "aria-label": "Revenue by channel, in thousands" },
+};

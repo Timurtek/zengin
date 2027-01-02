@@ -214,13 +214,13 @@ function Drawing({ part: p, good, printing, order, cursor, onCursor, onPick }: {
   // Weeks that are all in one year do not each need to say which.
   const labels = d.grain === "week" && new Set(d.dates?.map((x) => x.slice(0, 4))).size === 1 ? d.labels.map((l) => l.replace(/, \d{4}$/, "")) : d.labels;
   const time = { ...(d.grain === "day" ? {} : { labels }), ...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {}) };
-  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...time} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
+  if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...time} area={d.chart === "area"} stacked={d.stacked} share={d.share} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} label={d.measure} {...pick} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, tone: tone[name]!, ...(isFolded(name) ? { selectable: false } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={320} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
   if (d.map) return <MapChart aria-label={d.title} area={d.map.area} format={d.format} label={d.measure} {...pick} {...mapData(d)} />;
   const rest = d.grain ? null : crowdingRest(d);
   if (d.chart === "bar" && !d.grain && d.series.length === 1) return <><BarList aria-label={d.title} format={d.format} beforeLabel="The period before" higherIsBetter={good} {...pick} items={(rest ? d.labels.slice(0, -1) : d.labels).map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(isFolded(name) ? { selectable: false } : {}), ...(d.changes?.[i] ? { now: d.changes[i]!.now, before: d.changes[i]!.before } : {}) }))} />{rest && <p className="z-board__hint">{rest}</p>}</>;
-  return <BarChart {...common} labels={labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} joined={d.chart === "histogram"} />;
+  return <BarChart {...common} labels={labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} share={d.share} joined={d.chart === "histogram"} />;
 }
 
 interface PanelProps {

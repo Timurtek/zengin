@@ -21,6 +21,8 @@ export interface ViewSpec {
   /** How many categories to show before the rest become "Other". */
   limit?: number;
   stacked?: boolean;
+  /** Stacked, with every bar or point filling 100%: how the mix changes, whatever the total does. */
+  share?: boolean;
   baseline?: "zero" | "data";
   scale?: "linear" | "log";
   /** What a period with no rows is: a gap in the record, or a real zero. */
@@ -52,6 +54,7 @@ export interface Resolved {
   grain: Grain | null;
   limit: number;
   stacked: boolean;
+  share: boolean;
   missing: "gap" | "zero";
   log: boolean;
   format: ValueFormat;
@@ -87,7 +90,7 @@ const offer = (word: unknown, options: readonly string[]): string => {
 };
 
 const VIEW_KEYS: Record<keyof ViewSpec, readonly string[] | "column" | "number" | "boolean" | "text"> = {
-  chart: ["auto", ...CHARTS], measure: "column", against: "column", by: "column", split: "column", agg: AGGS, grain: GRAINS, limit: "number", stacked: "boolean", baseline: ["zero", "data"], scale: ["linear", "log"], missing: ["gap", "zero"], title: "text",
+  chart: ["auto", ...CHARTS], measure: "column", against: "column", by: "column", split: "column", agg: AGGS, grain: GRAINS, limit: "number", stacked: "boolean", share: "boolean", baseline: ["zero", "data"], scale: ["linear", "log"], missing: ["gap", "zero"], title: "text",
 };
 const BOARD_KEYS: (keyof BoardSpec)[] = ["source", "title", "fields", "range", "compare", "asOf", "where", "views"];
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -274,10 +277,13 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
   }
   if ((chart === "bar" || chart === "area" || chart === "combo" || chart === "histogram") && view.baseline === "data") say("error", "baseline-not-zero", "baseline", `The length of a ${chart === "area" ? "fill" : "bar"} is its value, so it must start at zero.`, 'Leave out baseline, or use "chart": "line".');
   if ((chart === "bar" || chart === "area" || chart === "combo" || chart === "histogram") && view.scale === "log") say("error", "log-from-zero", "scale", `A log scale has no zero, so a ${chart === "area" ? "fill" : "bar"} on it has no true length.`, '"chart": "line"');
-  const isStack = view.stacked === true && Boolean(split);
-  if (isStack && !sums) say("error", "stack-not-additive", "stacked", `Stacking ${name} puts ${agg === "distinct" ? "counts that overlap" : "rates"} on top of each other, and the height would mean nothing.`, '"stacked": false');
+  const share = view.share === true;
+  if (share && chart !== "bar" && chart !== "area") say("error", "share-chart", "share", `A ${chart} cannot show shares of 100%.`, '"chart": "area" over time, or "bar" for names.');
+  else if (share && !split) say("error", "share-needs-split", "share", "Shares need a column to divide each total by.", '"split": the column whose parts add up to 100%.');
+  const isStack = (view.stacked === true || share) && Boolean(split);
+  if (isStack && !sums) say("error", "stack-not-additive", "stacked", `Stacking ${name} puts ${agg === "distinct" ? "counts that overlap" : "rates"} on top of each other, and the height would mean nothing.`, share ? "Leave out share." : '"stacked": false');
   if (chart === "donut" && !sums) say("error", "slice-not-additive", "chart", `Slices must add up to a whole, and ${name} does not.`, '"chart": "bar"');
-  if ((chart === "donut" || isStack) && measure && rows.some((i) => Number(measure.values[i]) < 0)) say("error", "negative-part", chart === "donut" ? "chart" : "stacked", `${name} has negative values, which cannot be a part of a whole.`, chart === "donut" ? '"chart": "bar"' : '"stacked": false');
+  if ((chart === "donut" || isStack) && measure && rows.some((i) => Number(measure.values[i]) < 0)) say("error", "negative-part", chart === "donut" ? "chart" : "stacked", `${name} has negative values, which cannot be a part of a whole.`, chart === "donut" ? '"chart": "bar"' : share ? "Leave out share." : '"stacked": false');
   if (before && (chart === "line" || chart === "area") && grain !== "day" && !(grain === "week" && range!.days % 7 === 0)) say("error", "compare-grain", "grain", `Two periods of ${range!.days} days do not line up by ${grain}.`, '"grain": "day"');
   if (before && split) say("error", "compare-and-split", "split", "A view can show its groups, or the period before, but not both.", "Use two views.");
   if (spec.compare && before && !before.length) say("warn", "nothing-before", "", "There are no rows in the period before, so there is nothing to compare with.");
@@ -288,7 +294,7 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
   // Every place has room on a map: none becomes "Other".
   return {
     problems,
-    view: { chart, measure, against, agg, by, split, grain, limit: chart === "map" ? 100_000 : limit, stacked: isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
+    view: { chart, measure, against, agg, by, split, grain, limit: chart === "map" ? 100_000 : limit, stacked: isStack, share: share && isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
   };
 }
 

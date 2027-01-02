@@ -225,6 +225,8 @@
   font-weight: 400;
 }
 
+.z-chart__readout[data-wide] { width: 272px; }
+
 .z-chart__readout[data-above] {
   top: auto;
   bottom: calc(100% - var(--spacing-2));
@@ -291,6 +293,8 @@
 
 /* Stacked areas are bands, each resting on the one below. */
 .z-chart__area[data-stacked] { fill: currentColor; fill-opacity: 0.24; }
+/* Shares are read by their area, so the fill carries the color and not only the edge. */
+.z-chart__area[data-share] { fill-opacity: 0.55; }
 
 .z-chart__over { pointer-events: none; }
 .z-chart__over circle { transition: r var(--duration-fast) var(--ease-standard); }

@@ -5,6 +5,29 @@ import { depths } from "../src/components/map-chart/map-chart.js";
 import { onUsSheet, onWorldSheet } from "../src/components/map-chart/project.js";
 import { followed, pile } from "../src/internal/chart.js";
 
+describe("shares of 100%", () => {
+  const series = [{ name: "Web", values: [30, 10, null] }, { name: "Shop", values: [10, 30, null] }];
+
+  it("fill the whole height whatever the total, and keep the amounts to read", () => {
+    const { container } = render(<BarChart aria-label="Mix" share labels={["a", "b", "c"]} series={series} />);
+    expect([...container.querySelectorAll("text.z-chart__tick")].map((t) => t.textContent)).toEqual(expect.arrayContaining(["0%", "50%", "100%"]));
+    expect(container.querySelector("table")!.textContent).toContain("30");
+    const slider = screen.getByRole("slider");
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(slider.getAttribute("aria-valuetext")).toBe("a: Web 30 · 75%, Shop 10 · 25%");
+    expect(container.querySelectorAll(".z-chart__bar")).toHaveLength(4);
+  });
+
+  it("read each part's own share on an area, in the order they are stacked", () => {
+    const { container } = render(<LineChart aria-label="Mix" share labels={["a", "b", "c"]} series={series} />);
+    const slider = screen.getByRole("slider");
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect([...container.querySelectorAll(".z-chart__readout-row")].map((r) => r.textContent)).toEqual(["Shop10 · 25%", "Web30 · 75%", "Total40"]);
+  });
+});
+
 describe("stacked areas", () => {
   const series = [{ name: "A", values: [1, null, 3, null] }, { name: "B", values: [10, 20, null, null] }];
   it("adds each series to the one below, with a gap only where all are missing", () => {

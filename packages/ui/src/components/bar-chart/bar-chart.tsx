@@ -1,5 +1,5 @@
 import { forwardRef, useRef, useState, type HTMLAttributes } from "react";
-import { axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, followed, formatOrMissing, formats, isValue, linePath, plotProps, readoutAbove, readoutLeft, segments, toneSeries, useWidth, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
+import { asPercent, axisLabelIndexes, axisWidth, barPath, ChartTable, describeSeries, extent, followed, formatOrMissing, formats, isValue, linePath, plotProps, READOUT_WIDE, readoutAbove, readoutLeft, segments, shares, toneSeries, useWidth, WHOLE, withShare, yAt, type ChartTone, type Frame, type Series, type ValueFormat } from "../../internal/chart.js";
 import { cx } from "../../internal/cx.js";
 import { place, useGlide } from "../../internal/glide.js";
 import { mergeRefs } from "../../internal/refs.js";
@@ -13,6 +13,8 @@ export interface BarChartProps extends Omit<HTMLAttributes<HTMLDivElement>, "chi
   height?: number;
   /** Stack the series in one bar per label, for parts of a total. */
   stacked?: boolean;
+  /** Stack the series so that every bar fills 100%: how the mix changes, whatever the total does. Amounts stay in the panel and the table. */
+  share?: boolean;
   /** Bars touch, for neighboring ranges of one number: a histogram. */
   joined?: boolean;
   showGrid?: boolean;
@@ -37,9 +39,12 @@ const MAX_BAR = 28;
 
 /** A bar chart for values by category: signups by plan, revenue by region. Hovering a group, or the arrow keys, shows its values. */
 export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarChart(
-  { series, labels, height = 240, stacked = false, joined = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, dates, cursor: shared, onCursorChange, className, ...rest },
+  { series: given, labels, height = 240, stacked: piled = false, share = false, joined = false, showGrid = true, showAxis = true, showTable = false, format, formatValue, dates, cursor: shared, onCursorChange, className, ...rest },
   ref,
 ) {
+  const stacked = piled || share;
+  // A line over the bars is an amount of its own, with no place on a scale of shares.
+  const series = share ? given.filter((s) => !s.line) : given;
   const [box, width] = useWidth<HTMLDivElement>();
   const [hover, setOwn] = useState<number | null>(null);
   const setHover = (i: number | null): void => {
@@ -49,8 +54,11 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const count = Math.max(0, ...series.map((s) => s.values.length));
   const over = series.filter((s) => s.line);
   const sums = (sign: 1 | -1) => Array.from({ length: count }, (_, i) => series.reduce((n, s) => n + (!s.line && isValue(s.values[i]) && s.values[i]! * sign > 0 ? s.values[i]! : 0), 0));
-  const { min, max, ticks } = extent(stacked ? [{ name: "", values: sums(1) }, { name: "", values: sums(-1) }, ...over] : series);
-  const { full, axis } = formats(format, formatValue);
+  const size = share ? READOUT_WIDE : undefined;
+  const parts = share ? shares(series, count) : null;
+  const { min, max, ticks } = share ? WHOLE : extent(stacked ? [{ name: "", values: sums(1) }, { name: "", values: sums(-1) }, ...over] : series);
+  const { full, axis: amounts } = formats(format, formatValue);
+  const axis = share ? asPercent.axis : amounts;
   const frame: Frame = { width, height, ...(showAxis ? { ...FRAME_PAD, left: axisWidth(ticks.map(axis)) } : { top: 4, right: 4, bottom: 4, left: 4 }) };
   const toned = toneSeries(series);
   const barred = toned.filter((s) => !s.line);
@@ -74,7 +82,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
   const band = useRef<SVGRectElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const middle = (i: number): number => frame.left + i * groupWidth + groupWidth / 2;
-  useGlide(active === null ? null : { cursor: middle(active) - groupWidth / 2, panel: readoutLeft(middle(active), width) }, (now) => {
+  useGlide(active === null ? null : { cursor: middle(active) - groupWidth / 2, panel: readoutLeft(middle(active), width, size) }, (now) => {
     place(band.current, now.cursor);
     place(panel.current, now.panel);
   });
@@ -93,7 +101,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         </ul>
       )}
       <div className="z-chart__stage">
-      <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: full })}>
+      <div className="z-chart__plot" {...plotProps({ label, series, labels, count, active: hover, setActive: setHover, format: full, parts })}>
         <svg className="z-chart__svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true" onPointerLeave={() => setHover(null)}>
           {showGrid && ticks.map((t) => <line key={t} className="z-chart__grid" x1={frame.left} x2={width - frame.right} y1={yAt(frame, t, min, max)} y2={yAt(frame, t, min, max)} />)}
           {showAxis &&
@@ -113,7 +121,7 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
               <g key={i} className="z-chart__group" data-dim={(active !== null && active !== i) || undefined} onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
                 <rect x={frame.left + i * groupWidth} y={frame.top} width={groupWidth} height={height - frame.top - frame.bottom} fill="transparent" />
                 {barred.map((s, k) => {
-                  const v = s.values[i];
+                  const v = (parts?.[k] ?? s).values[i];
                   if (!isValue(v)) return null;
                   const from = !stacked ? Math.max(min, 0) : v < 0 ? below : above;
                   const to = stacked ? from + v : v;
@@ -147,13 +155,13 @@ export const BarChart = forwardRef<HTMLDivElement, BarChartProps>(function BarCh
         </svg>
       </div>
       {shown !== null && (
-        <div ref={panel} className="z-chart__readout" data-on={own !== null || undefined} data-above={readoutAbove(middle(shown), width) || undefined} aria-hidden="true">
+        <div ref={panel} className="z-chart__readout" data-wide={share || undefined} data-on={own !== null || undefined} data-above={readoutAbove(middle(shown), width, size) || undefined} aria-hidden="true">
           {labels?.[shown] && <span className="z-chart__readout-label">{labels[shown]}</span>}
-          {toned.map((s) => (
+          {toned.map((s, k) => (
             <span key={s.name} className="z-chart__readout-row" data-tone={s.tone}>
               <span className="z-chart__swatch" />
               <span>{s.name}</span>
-              <strong>{formatOrMissing(s.values[shown], full)}</strong>
+              <strong>{withShare(formatOrMissing(s.values[shown], full), parts?.[k]?.values[shown])}</strong>
             </span>
           ))}
         </div>

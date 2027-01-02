@@ -1,5 +1,5 @@
 import { build, buildBoard, coordinates, DataError, formatValue, proposeViews, readTable, recommend, startState, validate, type BoardData, type BoardSpec, type ChartData, type Field, type FieldSpec, type Notice, type Problem, type Table, type ViewSpec } from "@zenginui/data";
-import { LAYOUT } from "@zenginui/registry";
+import { chartCssFor, LAYOUT } from "@zenginui/registry";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
@@ -120,7 +120,7 @@ async function show(file: string | undefined, opts: ShowOptions, cwd: string): P
   const lines = [`${basename(source)}: ${count(table.size, "row")}, ${count(table.fields.length, "column")}.`, ...table.fields.map((f) => `  ${f.name.padEnd(Math.min(24, Math.max(...table.fields.map((x) => x.name.length))))}  ${meaning(f)}`), ""];
   if (!ok) return { text: plain(lines.join("\n") + "\n" + refusal(problems) + noticeText(notices)), exitCode: 1 };
   const why = flags ? undefined : suggestions.find((s) => s.view.chart === chart!.chart)?.reasons[0];
-  lines.push(`${chart!.title}, as a ${chart!.chart}${why ? `: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ""}.`);
+  lines.push(`${chart!.title}, as ${/^a/.test(chart!.chart) ? "an" : "a"} ${chart!.chart}${why ? `: ${why.charAt(0).toLowerCase()}${why.slice(1)}` : ""}.`);
   if (chart!.total !== null) lines.push(`Total: ${formatValue(chart!.total, chart!.format)} from ${count(chart!.rowsUsed, "row")}.`);
   // The numbers themselves, so that nobody has to open the page, or run this again, to quote one.
   const only = chart!.series.length === 1 && !chart!.grain && chart!.chart !== "scatter" ? chart!.series[0]! : null;
@@ -289,7 +289,9 @@ function brandOf(project: string, opts: ShowOptions): string {
     if (opts.brandCss) throw new Error(`No brand file at ${opts.brandCss}.`);
     return "";
   }
-  return readFileSync(path, "utf8");
+  const css = readFileSync(path, "utf8");
+  // A brand written before chart colors were part of one gets its own here, and not the system's.
+  return `${css}\n${chartCssFor(css) ?? ""}`;
 }
 
 const escape = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

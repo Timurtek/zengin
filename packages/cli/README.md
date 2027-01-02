@@ -10,6 +10,7 @@ zengin create <dir>         a new project that owns its components, with the eng
 zengin add <items...>       components or templates from the registry into this project
 zengin theme [name]         list the registry's themes, or swap this project's brand for one
 zengin brand --name <name>  a brand from a name, a logo or a color: tokens, favicon, wordmark, index.html
+zengin brand --charts       add chart colors to the brand file you have, worked out from its primary
 zengin tokens               zengin/tokens*.json to src/styles/generated/tokens.css
 zengin figma export|import|connect|plugin   tokens to Figma variables and back, Code Connect, the plugin
 zengin show <table.csv>     one chart from a CSV or JSON table, or a board with --board, as a page that opens anywhere

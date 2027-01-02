@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { applyFonts, applyPairingToCss, applyTheme, brandProject, buildRegistry, contrast, createProject, derivePalette, fontsHref, hexToOklch, listThemes, oklchToHex, patchIndexHtml, primaryFromSvg, registryFromMemory, listFonts, pairingFamilies, renderBrandCss } from "../src/index.js";
+import { applyFonts, applyPairingToCss, applyTheme, brandCharts, brandProject, buildRegistry, chartCssFor, contrast, createProject, derivePalette, fontsHref, hexToOklch, listThemes, oklchToHex, patchIndexHtml, primaryFromSvg, registryFromMemory, listFonts, pairingFamilies, renderBrandCss } from "../src/index.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const registry = buildRegistry({ root });
@@ -63,6 +63,50 @@ describe("derivePalette", () => {
   it("uses dark text on a primary too light for white", () => {
     const p = derivePalette("#FACC15");
     expect(p.light["--color-on-primary"]).not.toBe("#FFFFFF");
+  });
+});
+
+describe("chart colors", () => {
+  const TEK = `/* a brand written by hand */
+:root, [data-theme="light"] { --brand: #1E6B3C; --color-primary: var(--brand); --color-surface: #F4F8F5; }
+[data-theme="dark"] { --color-primary: #C8F542; --color-surface: #0D1A14; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --color-primary: #C8F542; } }`;
+
+  for (const hex of ["#1B3FE4", "#FACC15", "#DC2626", "#94A3B8", "#000000", "#22C55E"]) {
+    it(`come with a brand from ${hex}, seen on its surface and the same every time`, () => {
+      const p = derivePalette(hex);
+      for (const scheme of [p.light, p.dark]) {
+        const series = [2, 3, 4, 5].map((n) => scheme[`--color-series-${n}`]!);
+        expect(new Set(series).size).toBe(4);
+        for (const c of series) expect(contrast(c, scheme["--color-surface"]!), c).toBeGreaterThanOrEqual(3);
+      }
+      expect(derivePalette(hex)).toEqual(p);
+    });
+  }
+
+  it("are worked out for a brand file that has none, and leave one that has alone", () => {
+    const more = chartCssFor(TEK)!;
+    expect(more.match(/--color-series-2: #[0-9A-F]{6};/g)).toHaveLength(3);
+    expect(chartCssFor(TEK + more)).toBeNull();
+    expect(chartCssFor(":root { --radius-md: 2px; }")).toBeNull();
+  });
+
+  it("hand the lines to a darker step when the primary is too pale to be one", () => {
+    const pale = chartCssFor(':root { --color-primary: #FFE066; }')!;
+    const line = /--color-chart-line: (#[0-9A-F]{6});/.exec(pale)![1]!;
+    expect(contrast(line, "#FFFFFF")).toBeGreaterThanOrEqual(3);
+  });
+
+  it("are added to a project's file without touching the rest", () => {
+    const dir = join(tmp, "charts");
+    mkdirSync(join(dir, "src/theme"), { recursive: true });
+    const file = join(dir, "src/theme/brand.css");
+    writeFileSync(file, TEK);
+    expect(brandCharts(dir).added).toBe(true);
+    const after = readFileSync(file, "utf8");
+    expect(after.startsWith(TEK)).toBe(true);
+    expect(brandCharts(dir).added).toBe(false);
+    expect(readFileSync(file, "utf8")).toBe(after);
   });
 });
 

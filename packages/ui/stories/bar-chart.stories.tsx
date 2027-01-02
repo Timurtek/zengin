@@ -59,3 +59,8 @@ export const WithLine: Story = {
 export const Histogram: Story = {
   args: { joined: true, labels: ["$0 to $20", "$20 to $40", "$40 to $60", "$60 to $80", "$80 to $100", "$100 to $120"], series: [{ name: "Orders", values: [14, 52, 88, 61, 23, 6] }], "aria-label": "Orders by size" },
 };
+
+/** Each bar fills 100%: how the mix differs, whatever the totals. The panel gives the amount and its share. */
+export const Share: Story = {
+  args: { share: true, labels: ["Jan", "Feb", "Mar", "Apr"], series: [{ name: "Online store", values: [32, 38, 37, 60] }, { name: "Wholesale", values: [20, 22, 30, 24] }, { name: "Subscriptions", values: [8, 14, 25, 41] }] },
+};

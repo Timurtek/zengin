@@ -64,6 +64,7 @@ export function recommend(table: Table, want: ViewSpec = {}, spec: BoardSpec = {
       const step = want.grain && by.grain && GRAINS.indexOf(want.grain) >= GRAINS.indexOf(by.grain) ? want.grain : by.grain;
       const points = new Set(by.values.flatMap((v) => (typeof v === "string" ? [step ? startOf(v, step, by.weekStart) : v] : []))).size;
       if (points <= 6 && !want.split) put("bar", 0.97 + given, [`Only ${points} periods: bars compare them one by one`], by);
+      if (want.share) put("area", 0.96 + given, ["Shares of 100% over time show how the mix changes"], by);
       put("line", 0.95 + given, [`${by.label} is a date, and a line shows change over time`], by);
       if (!want.split) put("area", 0.85 + given, ["A fill suits one amount that adds up"], by);
       if (points > 6 || want.split) put("bar", points <= 12 ? 0.8 : 0.45, [points <= 12 ? "Few enough periods to compare one by one" : "Many bars read worse than a line"], by);
