@@ -197,6 +197,29 @@ export function buildRegistry(opts: { root: string; version?: string }): Registr
     }),
   );
 
+  items.push(
+    templateFrom({
+      root: opts.root,
+      dir: "examples/marketing-report",
+      name: "marketing-report",
+      title: "Marketing report",
+      description: "A report a client can read: revenue, spend, return and cost per sale, by campaign and channel, with the team's notes. Filters, comparison, print and export. Sample data until you connect your own.",
+      rootFiles: ["index.html"],
+      componentNames,
+    }),
+  );
+  items.push(
+    templateFrom({
+      root: opts.root,
+      dir: "examples/saas-metrics",
+      name: "saas-metrics",
+      title: "SaaS metrics",
+      description: "Recurring revenue, customers, churn and trials, by plan and region. Levels are never added up over time. Filters, comparison, print and export. Sample data until you connect your own.",
+      rootFiles: ["index.html"],
+      componentNames,
+    }),
+  );
+
   // Themes: one directory each under packages/ui/themes, a theme.json beside a brand.css.
   const themesDir = join(ui, "themes");
   for (const dir of existsSync(themesDir) ? readdirSync(themesDir).sort() : []) {
@@ -419,7 +442,7 @@ export function recordStoryRequirements(items: RegistryItem[]): void {
  * `add` deliberately does not do this — see `recordStoryRequirements` — because someone who asks for one
  * component should not receive three. A template is the other case: it is a whole project someone opens,
  * and its Storybook is that project's documentation of the system it owns. A scaffold whose first output
- * is "1 story was left out" is reporting a hole the person did not make. Across the eight templates this
+ * is "1 story was left out" is reporting a hole the person did not make. Across the eight templates of the time this
  * adds two components in total: Badge to blank, Checkbox to saas.
  *
  * The loop runs to a fixpoint because a component pulled in this way brings its own story.
@@ -429,14 +452,20 @@ export function closeTemplateStoryRequirements(items: RegistryItem[]): void {
   for (const item of items) {
     if (item.type !== "template") continue;
     const deps = [...item.registryDependencies];
-    const seen = new Set(deps);
-    // Order is preserved and additions go on the end: foundation and the lib items lead for a reason.
-    for (let i = 0; i < deps.length; i++) {
-      for (const need of byName.get(deps[i]!)?.storyRequires ?? []) {
-        const name = kebab(need);
-        if (seen.has(name) || byName.get(name)?.type !== "component") continue;
-        seen.add(name);
-        deps.push(name);
+    // What a component brings arrives with its own story, so those are followed too. Only what a story still misses
+    // is added to the template. Additions go on the end: foundation and the lib items lead for a reason.
+    const reached = new Set(deps);
+    for (const name of reached) {
+      const from = byName.get(name);
+      for (const d of from?.registryDependencies ?? []) reached.add(d);
+    }
+    for (const name of reached) {
+      const from = byName.get(name);
+      for (const d of from?.registryDependencies ?? []) reached.add(d);
+      for (const need of (from?.storyRequires ?? []).map(kebab)) {
+        if (reached.has(need) || byName.get(need)?.type !== "component") continue;
+        reached.add(need);
+        deps.push(need);
       }
     }
     item.registryDependencies = deps;

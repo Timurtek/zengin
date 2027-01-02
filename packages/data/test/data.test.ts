@@ -149,3 +149,10 @@ describe("anything at all", () => {
     expect(ms).toBeLessThan(5000);
   });
 });
+
+it("tells what moved a level from the level itself", () => {
+  const role = (name: string) => readTable([{ day: "2026-01-01", [name]: 5 }, { day: "2026-01-02", [name]: 7 }]).fields.find((f) => f.name === name)!.role;
+  for (const level of ["mrr", "subscribers", "balance", "new_balance", "open_tickets", "Inventory"]) expect(role(level), level).toBe("snapshot");
+  for (const moved of ["new_mrr", "churned_mrr", "Expansion MRR", "lostSubscribers", "new_followers", "stock_added"]) expect(role(moved), moved).toBe("additive");
+  expect(role("churn_rate")).toBe("average");
+});

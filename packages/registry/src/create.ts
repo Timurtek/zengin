@@ -150,6 +150,8 @@ function packageJson(opts: { name: string; install: InstallResult; storybook: bo
   const z = (pkg: string): string =>
     opts.local ? `link:${resolve(opts.local, "packages", pkg).replace(/\\/g, "/")}` : (ZENGIN_VERSIONS[`@zenginui/${pkg}`] ?? ZENGIN_FALLBACK);
   const dependencies = sortKeys({ react: VERSIONS.react, "react-dom": VERSIONS["react-dom"], ...(next ? { next: VERSIONS.next } : {}), ...opts.install.dependencies });
+  // What a component brings from this repository comes from the same checkout.
+  if (opts.local) for (const name of Object.keys(dependencies)) if (name.startsWith("@zenginui/")) dependencies[name] = z(name.slice("@zenginui/".length));
   const devDependencies = sortKeys({
     "@types/react": VERSIONS["@types/react"],
     "@types/react-dom": VERSIONS["@types/react-dom"],

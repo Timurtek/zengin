@@ -84,7 +84,7 @@ The generator runs the engine on the result before it returns. A fresh project r
 
 ## The templates
 
-\`--template\` takes one of: \`blank\`, \`marketing\`, \`review\`, \`saas\`, \`chat\`, \`auth\`, \`docs\`, \`storefront\`. Each arrives on seeded mock data, so the screens have something in them on the first run.
+\`--template\` takes one of: \`blank\`, \`marketing\`, \`review\`, \`saas\`, \`chat\`, \`auth\`, \`docs\`, \`storefront\`, \`marketing-report\`, \`saas-metrics\`. Each arrives on seeded mock data, so the screens have something in them on the first run.
 
 \`\`\`bash
 npm create zengin@latest acme -- --template docs --theme brutal

@@ -19,7 +19,7 @@ describe("buildRegistry", () => {
       "markdown", "menu", "message", "popover", "progress", "prompt-input", "reasoning", "scatter-chart", "select", "separator", "sheet", "skeleton", "sources", "sparkline",
       "stat-tile", "suggestions", "switch", "table", "tabs", "text-area", "text-field", "toast", "tool-call", "tooltip",
     ]);
-    expect(by("template")).toEqual(["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront"]);
+    expect(by("template")).toEqual(["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront", "marketing-report", "saas-metrics"]);
     expect(by("lib")).toEqual(["lib-chart", "lib-cx", "lib-glide", "lib-icons", "lib-markdown", "lib-picture", "lib-refs"]);
     // A component that composes others depends on them, so `zengin add markdown` brings code-block and table.
     expect(registry.items.find((i) => i.name === "markdown")!.registryDependencies).toEqual(expect.arrayContaining(["lib-markdown", "code-block", "table"]));
@@ -224,6 +224,18 @@ describe("a story that demonstrates more than its own component", () => {
   it("records what each story needs beyond the item itself", () => {
     const loader = reg.items.find((i) => i.name === "loader")!;
     expect(loader.storyRequires).toContain("Message");
+  });
+
+  it("leaves no story out of a new analytics project, and links every Zengin package from a checkout", async () => {
+    for (const template of ["marketing-report", "saas-metrics"]) {
+      const dir = join(tmp, `${template}-app`);
+      const r = await createProject({ dir, template, source: registryFromMemory(reg), local: root });
+      expect(r.violations, template).toBe(0);
+      expect(existsSync(join(dir, "stories/skeleton.stories.tsx")), template).toBe(true);
+      expect(existsSync(join(dir, "stories/sparkline.stories.tsx")), template).toBe(true);
+      const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> };
+      expect(pkg.dependencies["@zenginui/data"]).toMatch(/^link:.*packages\/data$/);
+    }
   });
 
   it("leaves an item alone when its story only uses what the item delivers", () => {

@@ -80,7 +80,7 @@ jobs:
 ## create and add
 
 ```bash
-zengin create acme --template marketing       # blank | marketing | review | saas | chat | auth | docs | storefront
+zengin create acme --template marketing       # blank | marketing | review | saas | chat | auth | docs | storefront | marketing-report | saas-metrics
 zengin create acme --template saas --framework next   # the App Router under src/app; the template mounted client-side from page.tsx
 zengin create acme --no-storybook
 zengin create acme --registry ./r --local ../zengin   # a local registry, packages linked from a checkout

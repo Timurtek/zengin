@@ -12,6 +12,8 @@ const ID = list("id ids uuid guid key zip zipcode postcode postal isbn sku ssn e
 const MONEY = list("revenue sales amount cost costs spend spent price profit income expense expenses fee fees tax budget gross net gmv mrr arr aov cpc cpm cpa arpu balance refund refunds discount payment payments paid salary");
 const AVERAGE = list("rate ratio percent percentage pct % price avg average mean median score rating cpc cpm cpa ctr cvr roas roi aov arpu age temperature temp speed share index nps csat margin duration latency per");
 const SNAPSHOT = list("balance mrr arr inventory stock headcount subscribers followers employees population outstanding backlog open seats");
+/** What moved a level: "churned_mrr" and "new subscribers" happened on a day, and those do add up. */
+const MOVED = list("new churn churned lost gained won added removed expansion contraction upgrade upgraded downgrade downgraded reactivated reactivation cancelled canceled");
 const ADDITIVE = list("revenue sales amount cost costs spend spent orders order units quantity qty count counts clicks impressions visits sessions views pageviews conversions signups profit tax discount total hours minutes income expense expenses refunds refund fee fees leads downloads installs purchases budget gross net sold tickets calls gmv paid payments payment trips sum donations");
 const YEAR = list("year yr fy years");
 const DATEISH = list("date day time timestamp at on created updated week month datetime when period dt");
@@ -26,7 +28,8 @@ function roleOf(ws: string[]): Role | null {
   const last = ws[ws.length - 1] ?? "";
   if (ws[0] === "total" || ws[0] === "sum" || last === "total") return "additive";
   if (any(ws, AVERAGE)) return "average";
-  if (any(ws, SNAPSHOT)) return "snapshot";
+  // A statement's "new balance" is still a balance.
+  if (any(ws, SNAPSHOT)) return any(ws, MOVED) && !ws.includes("balance") ? "additive" : "snapshot";
   return any(ws, ADDITIVE) ? "additive" : null;
 }
 

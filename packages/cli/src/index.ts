@@ -66,7 +66,7 @@ Define options:
   --dir <path>          project directory (default: cwd)
 
 Create and add options:
-  --template <name>     blank | marketing | review | saas | chat | auth | docs | storefront (create; default: blank)
+  --template <name>     blank | marketing | review | saas | chat | auth | docs | storefront | marketing-report | saas-metrics (create; default: blank)
   --theme <name>        apply a registry theme after the template (create)
   --name <name>         package name (create; default: the directory name)
   --registry <dir|url>  where items come from (default: $ZENGIN_REGISTRY or the public registry)

@@ -112,6 +112,26 @@
         "dev"
       ],
       "port": 5181
+    },
+    {
+      "name": "marketing-report",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "marketing-report",
+        "dev"
+      ],
+      "port": 5182
+    },
+    {
+      "name": "saas-metrics",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "saas-metrics",
+        "dev"
+      ],
+      "port": 5183
     }
   ]
 }

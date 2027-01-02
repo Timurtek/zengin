@@ -12,7 +12,7 @@ const HELP = `npm create zengin@latest <directory> [options]
   MCP server, the edit hook and Storybook wired, checked before it prints.
 
 Options:
-  --template <name>     blank (default) | marketing | review | saas | chat | auth | docs | storefront
+  --template <name>     blank (default) | marketing | review | saas | chat | auth | docs | storefront | marketing-report | saas-metrics
   --framework <name>    vite (default) | next
   --theme <name>        default | zengin | meadow | plex | spec-sheet | brutal
   --name <name>         package name (default: the directory name)

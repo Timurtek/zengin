@@ -204,18 +204,20 @@ function Rows({ part: p, compares, good, onPick }: { part: BoardPart; compares: 
   );
 }
 
-function Drawing({ part: p, good, order, cursor, onCursor, onPick }: { part: BoardPart; good: boolean; order: string[] | undefined; cursor: string | null; onCursor: (at: string | null) => void; onPick: Pick }) {
+function Drawing({ part: p, good, printing, order, cursor, onCursor, onPick }: { part: BoardPart; good: boolean; printing: boolean; order: string[] | undefined; cursor: string | null; onCursor: (at: string | null) => void; onPick: Pick }) {
   const d = p.chart!;
   const tone = d.split || d.chart === "donut" ? tones(d.split ? d.series.map((s) => s.name) : d.labels, order) : {};
-  const common = { "aria-label": d.title, format: d.format, series: d.split ? d.series.map((s) => ({ ...s, tone: tone[s.name]! })) : d.series, height: p.main ? 320 : 260 } as const;
+  const common = { "aria-label": d.title, format: d.format, series: d.split ? d.series.map((s) => ({ ...s, tone: tone[s.name]! })) : d.series, height: p.main ? (printing ? 190 : 320) : printing ? 210 : 260 } as const;
   const pick = p.filter ? { selected: p.picked, onSelect: (name: string | null) => onPick(p.filter!, name) } : {};
   // Days are named by the chart. Longer periods carry a name of their own, "Mar 2026" or "Q1 2026".
-  const time = { ...(d.grain === "day" ? {} : { labels: d.grain === "week" && new Set(d.dates?.map((x) => x.slice(0, 4))).size === 1 ? d.labels.map((l) => l.replace(/, \d{4}$/, "")) : d.labels }), ...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {}) };
+  // Weeks that are all in one year do not each need to say which.
+  const labels = d.grain === "week" && new Set(d.dates?.map((x) => x.slice(0, 4))).size === 1 ? d.labels.map((l) => l.replace(/, \d{4}$/, "")) : d.labels;
+  const time = { ...(d.grain === "day" ? {} : { labels }), ...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {}) };
   if (d.chart === "line" || d.chart === "area") return <LineChart {...common} {...time} area={d.chart === "area"} stacked={d.stacked} partial={d.partial} peak={d.series.filter((s) => !s.compare).length === 1} endLabels={d.series.length > 1} />;
   if (d.chart === "donut") return <DonutChart aria-label={d.title} format={d.format} label={d.measure} {...pick} parts={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? 0, tone: tone[name]!, ...(isFolded(name) ? { selectable: false } : {}) }))} />;
   if (d.chart === "scatter") return <ScatterChart aria-label={d.title} height={320} xLabel={d.against!.label} xFormat={d.against!.format} yLabel={d.measure} yFormat={d.format} points={d.points.map(([x, y]) => ({ x, y }))} />;
   if (d.chart === "bar" && !d.grain && d.series.length === 1) return <BarList aria-label={d.title} format={d.format} beforeLabel="The period before" higherIsBetter={good} {...pick} items={d.labels.map((name, i) => ({ name, value: d.series[0]!.values[i] ?? null, ...(isFolded(name) ? { selectable: false } : {}), ...(d.changes?.[i] ? { now: d.changes[i]!.now, before: d.changes[i]!.before } : {}) }))} />;
-  return <BarChart {...common} labels={d.labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} joined={d.chart === "histogram"} />;
+  return <BarChart {...common} labels={labels} {...(d.dates ? { dates: d.dates, cursor, onCursorChange: onCursor } : {})} stacked={d.stacked} joined={d.chart === "histogram"} />;
 }
 
 interface PanelProps {
@@ -226,6 +228,8 @@ interface PanelProps {
   /** What a saved picture says under itself. */
   caption: string;
   order: string[] | undefined;
+  /** Lower charts, so the first row fits under the main one on a page. */
+  printing: boolean;
   good: boolean;
   compares: boolean;
   cursor: string | null;
@@ -235,7 +239,7 @@ interface PanelProps {
 }
 
 /** One view under its heading. Kept apart so that moving the shared cursor redraws only the charts it crosses. */
-const Panel = memo(function Panel({ part, side, title, aside, caption, order, good, compares, cursor, onCursor, onPick, onClear }: PanelProps) {
+const Panel = memo(function Panel({ part, side, title, aside, caption, order, good, printing, compares, cursor, onCursor, onPick, onClear }: PanelProps) {
   const root = useRef<HTMLElement>(null);
   const [failed, setFailed] = useState(false);
   const d = part.chart;
@@ -283,7 +287,7 @@ const Panel = memo(function Panel({ part, side, title, aside, caption, order, go
       ) : d.chart === "table" ? (
         <Rows part={part} compares={compares} good={good} onPick={onPick} />
       ) : (
-        <Drawing part={part} good={good} order={order} cursor={cursor} onCursor={onCursor} onPick={onPick} />
+        <Drawing part={part} good={good} printing={printing} order={order} cursor={cursor} onCursor={onCursor} onPick={onPick} />
       )}
     </section>
   );
@@ -432,7 +436,7 @@ export const Board = forwardRef<HTMLDivElement, BoardProps>(function Board(
           const d = p.chart;
           const title = p.main && board.finding ? board.finding : p.title;
           const aside = !d ? "" : p.main ? `${d.measure} by ${d.grain}, ${span}${d.change ? ", against the period before" : ""}` : p.filter ? "Choose one to filter the board" : "";
-          return <Panel key={i} part={p} side={sides[i]!} title={title} aside={aside} caption={caption} order={board.order[(d?.split ? p.view.split : p.view.by) ?? ""]} good={isGood(p.view.measure)} compares={state.compare} cursor={d?.dates ? cursor : null} onCursor={setCursor} onPick={pick} {...(chosen.length ? { onClear: clear } : {})} />;
+          return <Panel key={i} part={p} side={sides[i]!} title={title} aside={aside} caption={caption} order={board.order[(d?.split ? p.view.split : p.view.by) ?? ""]} good={isGood(p.view.measure)} printing={printing} compares={state.compare} cursor={d?.dates ? cursor : null} onCursor={setCursor} onPick={pick} {...(chosen.length ? { onClear: clear } : {})} />;
         })}
       </div>
       <footer className="z-board__foot">

@@ -63,7 +63,9 @@ button.z-board__tile[aria-pressed="true"]::before { transform: none; }
 .z-board__table :is(th, td):first-child { padding-left: 0; text-align: left; }
 .z-board__table thead tr { height: 1px; }
 .z-board__table thead th.z-board__trend { text-align: left; }
-.z-board__table thead th { padding-block: 0 var(--spacing-2); color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
+.z-board__table thead th { padding-block: 0 var(--spacing-2); color: var(--color-text-muted); font-weight: var(--font-weight-regular); vertical-align: bottom; }
+/* A long heading takes two lines before it pushes the last column out. */
+.z-board__table thead th.z-board__wide { white-space: normal; }
 .z-board__table :is(tbody, tfoot) th { font-weight: var(--font-weight-medium); }
 .z-board__table tfoot :is(th, td) { font-weight: var(--font-weight-semibold); border-bottom: 0; }
 .z-board__table tr[data-dim] :is(th, td) { color: var(--color-text-muted); }
@@ -107,10 +109,11 @@ button.z-board__tile[aria-pressed="true"]::before { transform: none; }
 /* Set while the page is being printed: as wide as paper, in two columns, so a board fits on a page or two. */
 .z-board[data-printing] { width: 700px; margin-inline: auto; }
 .z-board[data-printing] .z-board__parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.z-board[data-printing] .z-board__part { padding-block: var(--spacing-5); }
+.z-board[data-printing] .z-board__part { padding-block: var(--spacing-4); }
 .z-board[data-printing] .z-board__part[data-side="left"] { padding-right: var(--spacing-5); }
 .z-board[data-printing] .z-board__part[data-side="right"] { padding-left: var(--spacing-5); border-left: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent); }
-.z-board[data-printing] .z-board__head { margin-bottom: var(--spacing-4); }
+.z-board[data-printing] .z-board__head { margin-bottom: var(--spacing-3); }
+.z-board[data-printing] .z-board__tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .z-board[data-printing] .z-board__tile { padding: var(--spacing-2) var(--spacing-3); }
 .z-board[data-printing] :is(.z-board__controls, .z-board__tools, .z-board__hint, .z-board__wide, .z-board__stale .z-button) { display: none; }
 .z-board[data-printing] .z-board__printed { display: block; }

@@ -40,7 +40,7 @@ const PAGES = [
   { path: "/storybook/iframe.html", expect: "vite-inject-mocker-entry", why: "the Storybook preview frame", exact: true },
 ];
 
-const TEMPLATES = ["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront"];
+const TEMPLATES = ["blank", "marketing", "review", "saas", "chat", "auth", "docs", "storefront", "marketing-report", "saas-metrics"];
 for (const name of TEMPLATES) {
   PAGES.push({ path: `/templates/${name}/`, expect: "<div id=\"root\">", why: `the ${name} template preview`, assets: 4 });
 }
