@@ -1,5 +1,13 @@
 # @zenginui/figma
 
+## 0.3.4
+
+### Patch Changes
+
+- Updated dependencies [74d9edc]
+- Updated dependencies [74d9edc]
+  - @zenginui/engine@0.10.0
+
 ## 0.3.3
 
 ### Patch Changes

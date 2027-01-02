@@ -170,7 +170,7 @@ export function App() {
           />
           <div className="docs__actions">
             <Badge tone="neutral" variant="outline" size="sm">
-              v0.2
+              v0.3
             </Badge>
             <Tooltip content={theme === "light" ? "Switch to dark" : "Switch to light"}>
               <Button variant="ghost" size="sm" onClick={toggleTheme} aria-label="Toggle theme" leadingIcon={theme === "light" ? <Icon.Moon /> : <Icon.Sun />} />

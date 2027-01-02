@@ -1,5 +1,13 @@
 # @zenginui/rollup
 
+## 0.1.9
+
+### Patch Changes
+
+- Updated dependencies [74d9edc]
+- Updated dependencies [74d9edc]
+  - @zenginui/engine@0.10.0
+
 ## 0.1.8
 
 ### Patch Changes

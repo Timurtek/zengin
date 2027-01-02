@@ -1,5 +1,12 @@
 # @zenginui/engine
 
+## 0.10.0
+
+### Minor Changes
+
+- 74d9edc: `zengin agents` writes the design-system section of `AGENTS.md` from the project's own definitions: the components, the color tokens, and the check to run. Everything outside its markers is kept. New projects get it, with a `CLAUDE.md` that imports it, and `add`, `define --write` and `upgrade --write` keep it current.
+- 74d9edc: `color-literal` reads props that paint: `stroke="#8884d8"` on a chart, a `COLORS` array behind `fill={COLORS[i]}`, a color in a chart's `config` or `data`, and SVG drawn from data. Logos and illustrations, whose shapes are written down, are left alone, and so are masks. **A project with hard-coded chart colors will see new errors.**
+
 ## 0.9.0
 
 ### Minor Changes

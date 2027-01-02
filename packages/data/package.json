@@ -1,6 +1,6 @@
 {
   "name": "@zenginui/data",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Reads any table, works out what each column means, picks a chart by fixed rules, refuses the misleading ones and does the sums. No dependencies, no interface code.",
   "license": "MIT",
   "type": "module",
