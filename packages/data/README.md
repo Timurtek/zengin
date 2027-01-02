@@ -46,6 +46,14 @@ Plain JSON: column names and fixed choices, with no code, formulas or markup.
 
 `asOf` is the day the data was taken, which is not over yet, so it is left out of comparisons. A comparison covers only the days recorded in both periods.
 
+`chart` is one of `stat`, `line`, `area`, `bar`, `combo`, `histogram`, `donut`, `scatter`, `map` or `table`; leave it out to get the one that fits. `split` draws one line or bar for each value of a column. With it, `"share": true` makes every point fill 100%, and only an area or a bar can do that:
+
+```json
+{ "chart": "area", "measure": "revenue", "by": "date", "split": "channel", "share": true }
+```
+
+A `map` goes `by` a column of US states or countries, as codes or English names. Leave `by` out when the table has latitude and longitude columns, and it draws a dot for each place. Places that are all in one area are refused, because their dots would cover each other.
+
 ## A board
 
 ```ts
@@ -57,4 +65,4 @@ const { parts, filters, finding } = buildBoard(spec, table, state);
 
 ## What it refuses
 
-Adding up prices, rates or ids; averaging a rate whose parts are known; adding balances over time; two currencies in one total; bars or fills that do not start at zero, or on a log scale; stacks and slices of things that do not add up; a line between names with no order. Each refusal has a `code`, a `path` into the spec and, where there is one, a `fix`.
+Adding up prices, rates or ids; averaging a rate whose parts are known; adding balances over time; two currencies in one total; bars or fills that do not start at zero, or on a log scale; stacks and slices of things that do not add up; a line between names with no order; a map of places that are all in one town. Each refusal has a `code`, a `path` into the spec and, where there is one, a `fix`.

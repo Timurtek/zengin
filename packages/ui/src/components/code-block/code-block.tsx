@@ -36,7 +36,8 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
           )}
         </div>
       )}
-      <pre className="z-codeblock__pre">
+      {/* Focusable, so the arrow keys can scroll a long line into view. */}
+      <pre className="z-codeblock__pre" tabIndex={0}>
         <code>{code}</code>
       </pre>
     </div>

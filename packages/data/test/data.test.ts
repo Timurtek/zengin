@@ -274,3 +274,15 @@ describe("maps", () => {
     expect(problem(table("lat,lon,price", ["30,-97,5", "47,-122,6", "40,-75,9"]), { chart: "map", measure: "price" })).toContain("dots-not-additive");
   });
 });
+
+it("never adds a level over days, even in the total of a chart that goes by day", () => {
+  const stock = readTable("day,shop,stock\n2026-12-01,A,40\n2026-12-02,A,41\n2026-12-01,B,10\n2026-12-02,B,11\n");
+  const [chart] = build({ views: [{ measure: "stock", by: "day", agg: "sum" }] }, stock).charts;
+  expect(chart!.series[0]!.values).toEqual([50, 52]);
+  expect(chart!.total).toBe(52);
+});
+
+it("takes a spec written `as const`", () => {
+  const spec = { where: { shop: ["A"] }, views: [{ chart: "bar", measure: "n", by: "shop" }] } as const;
+  expect(build(spec, readTable("shop,n\nA,1\nB,2\n")).charts[0]!.total).toBe(1);
+});

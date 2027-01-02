@@ -128,6 +128,8 @@ zengin show sales.csv                                         # reads it, picks 
 zengin show sales.csv --measure revenue --by product          # your choice of columns
 zengin show sales.csv --measure revenue --range last-30-days --compare --as-of 2026-12-30
 zengin show sales.csv --board                                 # key numbers, charts that filter each other, dates, print: sales.board.html
+zengin show sales.csv --split channel --share                 # how the mix changes: each part as a share of 100%
+zengin show stores.csv --chart map                            # US states, countries, or latitude and longitude
 zengin show sales.csv --json                                  # what was read, chosen and computed; writes no page
 zengin show --spec chart.json                                 # the same settings from a file
 ```

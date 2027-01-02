@@ -41,3 +41,8 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+.z-codeblock__pre:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}

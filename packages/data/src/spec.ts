@@ -40,8 +40,9 @@ export interface BoardSpec {
   compare?: "previous-period";
   /** The day the data was taken, which is not over yet. */
   asOf?: string;
-  where?: Record<string, string | string[]>;
-  views?: ViewSpec[];
+  where?: Record<string, string | readonly string[]>;
+  /** Read-only, so that a spec written `as const` fits. */
+  views?: readonly ViewSpec[];
 }
 
 export interface Resolved {
@@ -290,11 +291,13 @@ export function resolveView(view: ViewSpec & { chart: Chart }, spec: BoardSpec, 
   if (view.limit && chart === "donut" && view.limit > MAX_SERIES) say("error", "too-many-slices", "limit", `A donut reads up to ${MAX_SERIES} slices.`, '"chart": "bar"');
 
   if (problems.some((p) => p.level === "error")) return { view: null, problems };
+  // Day by day, adding up a level is the same as its latest value. The total under the chart is not: it would add the days.
+  const shown: Agg = measure?.role === "snapshot" && agg === "sum" && dated ? "latest" : agg;
   const limit = view.limit ?? (chart === "donut" ? MAX_SERIES : chart === "table" ? 50 : 10);
   // Every place has room on a map: none becomes "Other".
   return {
     problems,
-    view: { chart, measure, against, agg, by, split, grain, limit: chart === "map" ? 100_000 : limit, stacked: isStack, share: share && isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
+    view: { chart, measure, against, agg: shown, by, split, grain, limit: chart === "map" ? 100_000 : limit, stacked: isStack, share: share && isStack, missing: view.missing ?? "gap", log: view.scale === "log", format, ...(view.title ? { title: view.title } : {}), rows, before, range, date, asOf: spec.asOf ?? null },
   };
 }
 

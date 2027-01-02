@@ -74,6 +74,9 @@ describe("buildRegistry", () => {
     expect(paths.filter((p) => p.includes("feedback"))).toEqual([]);
     for (const f of marketing.files) expect(f.content, f.path).not.toMatch(/feedback/i);
     expect(marketing.files.find((f) => f.path === "src/sections/Footer.tsx")!.content).toMatch(/from "\.\.\/content";\r?\n\r?\n\/\*\*[^\n]*\r?\nexport function Footer\(\) \{\r?\n  return \(\r?\n    <footer className="footer">\r?\n      <div className="wrap footer__inner">/);
+    // The section on Zengin's charts would bring the map's outlines into every new marketing page.
+    for (const f of marketing.files.filter((x) => /\.tsx$/.test(x.path))) expect(f.content, f.path).not.toMatch(/\bCharts\b|ChartSamples/);
+    expect(paths.filter((p) => /chart/i.test(p))).toEqual([]);
     // The site reports its errors to Zengin's PostHog; a project made from the site's source must not.
     for (const item of registry.items.filter((i) => i.type === "template")) {
       for (const f of item.files) expect(f.content, `${item.name} ${f.path}`).not.toMatch(/site-errors|posthog/i);

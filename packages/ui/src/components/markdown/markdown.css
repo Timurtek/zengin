@@ -44,7 +44,8 @@
 }
 
 .z-markdown a {
-  color: var(--color-primary);
+  /* The brand color meant for text. The primary itself is only sure to work as a fill: in Brutal it is yellow. */
+  color: var(--color-primary-soft-foreground);
   text-underline-offset: 0.15em;
 }
 

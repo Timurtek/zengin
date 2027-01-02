@@ -21,7 +21,7 @@ Everyone else serves context. Zengin serves constraints.
 | [`@zenginui/data`](packages/data) | Charts | Reads a table, works out what each column means, picks a chart by fixed rules, refuses misleading ones and does the sums. No dependencies. Behind `zengin show`. |
 | [`@zenginui/mock`](packages/mock) | Phase 3 | `zengin mock`: typed, seeded mock data generated as plain TypeScript into the project. Presets for the entities apps show, a small schema for the rest, no runtime dependency. |
 | [`@zenginui/figma`](packages/figma) | Phase 3 | Figma both ways: tokens to Figma variables (Light and Dark modes, code syntax set to the CSS variable) and back with a report, Code Connect files from the component manifest, and a plugin that imports and exports variables in any file. |
-| [`@zenginui/ui`](packages/ui) | Phase 1, thirty-nine components | The reference design system: plain CSS, custom-property tokens, light and dark themes, Radix behavior, Storybook with manifest-driven stories. Ships the `zengin/` definitions the engine enforces against, and checks itself with the engine. |
+| [`@zenginui/ui`](packages/ui) | Phase 1, forty-five components | The reference design system: plain CSS, custom-property tokens, light and dark themes, Radix behavior, Storybook with manifest-driven stories. Ships the `zengin/` definitions the engine enforces against, and checks itself with the engine. |
 
 ## Start a project
 

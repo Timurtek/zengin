@@ -306,10 +306,10 @@ export function writeRegistry(registry: Registry, outDir: string): string[] {
 
 /**
  * The marketing site's own plumbing, which never ships in its template: the preview harness, the site's
- * PostHog analytics with its env typing, and the footer's feedback form, which posts to Zengin's own webhook.
+ * PostHog analytics with its env typing, the footer's feedback form, which posts to Zengin's own webhook, and the section on Zengin's charts.
  * A created project measures itself and hears from its users with whatever it chooses.
  */
-const SITE_ONLY = new Set(["src/preview-theme.ts", "src/measure.ts", "src/env.d.ts", "src/feedback.tsx", "src/feedback.css"]);
+const SITE_ONLY = new Set(["src/preview-theme.ts", "src/measure.ts", "src/env.d.ts", "src/feedback.tsx", "src/feedback.css", "src/sections/Charts.tsx", "src/components/ChartSamples.tsx"]);
 
 function templateFrom(opts: { root: string; dir: string; name: string; title: string; description: string; rootFiles: string[]; componentNames: Set<string> }): RegistryItem {
   const base = join(opts.root, opts.dir);
@@ -330,6 +330,7 @@ function templateFrom(opts: { root: string; dir: string; name: string; title: st
     if (rel === "src/main.tsx") content = content.replace(/import "\.\/preview-theme";\r?\n/, "");
     content = content.replace(/import \{ startMeasuring \} from "\.\/measure";\r?\n(\r?\n)?startMeasuring\(\);\r?\n/, "");
     content = content.replace(/import \{ Feedback \} from "\.\.\/feedback";\r?\n/, "").replace(/[ \t]*<Feedback \/>\r?\n/, "");
+    content = content.replace(/import \{ Charts \} from "\.\/sections\/Charts";\r?\n/, "").replace(/[ \t]*<Charts \/>\r?\n/, "");
     if (/\.(tsx?|css)$/.test(rel)) {
       for (const m of content.matchAll(/import\s*\{([^}]+)\}\s*from\s*"@zenginui\/ui"/g)) {
         for (const name of m[1]!.split(",")) {
